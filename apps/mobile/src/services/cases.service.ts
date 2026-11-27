@@ -328,6 +328,12 @@ export const casesService = {
       const targetClientId = localDb.resolveId(db, payload.clientId) ?? payload.clientId;
       const client = db.clients[targetClientId];
 
+      const nextHearingIso = payload.nextHearingDate
+        ? payload.nextHearingDate.includes('T')
+          ? payload.nextHearingDate
+          : `${payload.nextHearingDate.slice(0, 10)}T10:00:00.000Z`
+        : null;
+
       db.cases[localId] = {
         id: localId,
         clientId: targetClientId,
@@ -338,11 +344,30 @@ export const casesService = {
         status: payload.status ?? 'ACTIVE',
         title: payload.title.trim(),
         summary: payload.summary?.trim() || null,
-        nextHearingDate: payload.nextHearingDate || null,
+        nextHearingDate: nextHearingIso,
         clientNameFallback: client?.name,
         createdAt: now,
         updatedAt: now,
       };
+
+      if (nextHearingIso) {
+        const autoHearingId = `loc_hr_auto_${localId}`;
+        db.hearings[autoHearingId] = {
+          id: autoHearingId,
+          caseId: localId,
+          title: `${payload.title.trim()} — Hearing`,
+          court: payload.court.trim(),
+          judge: payload.judge?.trim() || null,
+          date: nextHearingIso,
+          status: 'SCHEDULED',
+          purpose: 'Scheduled on case creation',
+          caseTitleFallback: payload.title.trim(),
+          caseNumberFallback: payload.caseNumber.trim(),
+          caseTypeFallback: payload.caseType.trim(),
+          createdAt: now,
+          updatedAt: now,
+        };
+      }
       return {
         resolvedClientId: targetClientId,
         created: hydrateCaseListItem(db, db.cases[localId]),

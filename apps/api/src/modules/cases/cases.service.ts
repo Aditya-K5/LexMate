@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CaseStatus, Prisma, TimelineEventType } from '@prisma/client';
+import { CaseStatus, HearingStatus, Prisma, TimelineEventType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateCaseDto } from './dto/create-case.dto';
 import { CreateTimelineEventDto } from './dto/create-timeline-event.dto';
@@ -164,6 +164,23 @@ export class CasesService {
               date: new Date(),
             },
           },
+          ...(dto.nextHearingDate
+            ? {
+                hearings: {
+                  create: {
+                    organizationId,
+                    title: `${dto.title.trim()} — Hearing`,
+                    court: dto.court.trim(),
+                    judge: dto.judge?.trim() || null,
+                    date: String(dto.nextHearingDate).includes('T')
+                      ? new Date(dto.nextHearingDate)
+                      : new Date(`${String(dto.nextHearingDate).slice(0, 10)}T10:00:00.000Z`),
+                    status: HearingStatus.SCHEDULED,
+                    purpose: 'Scheduled on case creation',
+                  },
+                },
+              }
+            : {}),
         },
         include: CASE_LIST_INCLUDE,
       });

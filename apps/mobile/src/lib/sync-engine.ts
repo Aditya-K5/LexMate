@@ -270,6 +270,7 @@ class SyncEngine {
         if (item.operation === 'CREATE') {
           const created = await apiClient.post<CaseListItem>('/cases', payload);
           await localDb.update((liveDb) => {
+            delete liveDb.hearings[`loc_hr_auto_${item.localId}`];
             localDb.remapLocalId(liveDb, 'case', item.localId, created.id);
             liveDb.defaultOrgId = created.organizationId || liveDb.defaultOrgId;
             liveDb.cases[created.id] = toStoredCase(created, liveDb.defaultOrgId);

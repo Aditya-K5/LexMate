@@ -6,8 +6,14 @@ import { AppTextInput } from '../ui/AppTextInput';
 import { AppButton } from '../ui/AppButton';
 import { AvatarCircle } from '../ui/AvatarCircle';
 import { FilterPills } from '../ui/FilterPills';
+import { MonthlyCalendarModal } from '../ui/MonthlyCalendarModal';
 import { clientInitials, ClientListItem } from '../../services/clients.service';
-import { CASE_STATUS_OPTIONS, CaseStatus, caseStatusLabel } from '../../services/cases.service';
+import {
+  CASE_STATUS_OPTIONS,
+  CaseStatus,
+  caseStatusLabel,
+  formatCaseDate,
+} from '../../services/cases.service';
 
 export interface CaseFormValues {
   title: string;
@@ -65,6 +71,12 @@ export const CaseForm: React.FC<CaseFormProps> = ({
     ...initialValues,
   });
   const [errors, setErrors] = useState<Partial<Record<keyof CaseFormValues, string>>>({});
+  const [calendarVisible, setCalendarVisible] = useState(false);
+
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate(),
+  ).padStart(2, '0')}`;
 
   const setField = (field: keyof CaseFormValues, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -149,13 +161,53 @@ export const CaseForm: React.FC<CaseFormProps> = ({
         onChangeText={(text) => setField('judge', text)}
       />
 
-      <AppTextInput
-        label="Next Hearing (optional)"
-        placeholder="YYYY-MM-DD"
-        value={values.nextHearingDate}
-        onChangeText={(text) => setField('nextHearingDate', text)}
-        autoCapitalize="none"
-        error={errors.nextHearingDate}
+      <Text style={styles.label}>Next Hearing (optional)</Text>
+      <TouchableOpacity
+        style={[styles.datePickerBox, errors.nextHearingDate && styles.datePickerError]}
+        onPress={() => setCalendarVisible(true)}
+        activeOpacity={0.75}
+      >
+        <View style={styles.datePickerLeft}>
+          <Ionicons
+            name="calendar-outline"
+            size={18}
+            color={values.nextHearingDate ? COLORS.blue : COLORS.textMuted}
+          />
+          <Text
+            style={[
+              styles.datePickerText,
+              !values.nextHearingDate && styles.datePickerPlaceholder,
+            ]}
+          >
+            {values.nextHearingDate
+              ? `${formatCaseDate(values.nextHearingDate)} (${values.nextHearingDate})`
+              : 'Tap to select next hearing date'}
+          </Text>
+        </View>
+
+        {values.nextHearingDate ? (
+          <TouchableOpacity
+            onPress={() => setField('nextHearingDate', '')}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+          </TouchableOpacity>
+        ) : (
+          <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
+        )}
+      </TouchableOpacity>
+      {errors.nextHearingDate && (
+        <Text style={styles.fieldError}>{errors.nextHearingDate}</Text>
+      )}
+
+      <MonthlyCalendarModal
+        visible={calendarVisible}
+        selectedDate={
+          DATE_PATTERN.test(values.nextHearingDate) ? values.nextHearingDate : todayIso
+        }
+        todayIso={todayIso}
+        onSelectDate={(dateStr) => setField('nextHearingDate', dateStr)}
+        onClose={() => setCalendarVisible(false)}
       />
 
       <Text style={styles.label}>Case Status</Text>
@@ -329,5 +381,35 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     marginTop: SPACING.sm,
+  },
+  datePickerBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    height: 48,
+    marginBottom: SPACING.md,
+  },
+  datePickerError: {
+    borderColor: COLORS.red,
+  },
+  datePickerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    flex: 1,
+  },
+  datePickerText: {
+    fontSize: 14,
+    color: COLORS.textPrimary,
+    fontWeight: '500',
+  },
+  datePickerPlaceholder: {
+    color: COLORS.textMuted,
+    fontWeight: '400',
   },
 });
