@@ -32,6 +32,17 @@ interface GridCell {
 }
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const YEARS_PER_PAGE = 12;
+const MIN_CALENDAR_YEAR = 1900;
+const MAX_CALENDAR_YEAR = 2100;
+
+const getDecadePageStart = (targetYear: number): number => {
+  const clamped = Math.min(Math.max(targetYear, MIN_CALENDAR_YEAR), MAX_CALENDAR_YEAR);
+  return Math.max(
+    MIN_CALENDAR_YEAR,
+    Math.min(MAX_CALENDAR_YEAR - YEARS_PER_PAGE + 1, clamped - 4),
+  );
+};
 
 const parseIsoYearMonth = (isoDate: string): { year: number; month: number } => {
   const [y, m] = isoDate.split('-').map(Number);
@@ -75,6 +86,10 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
   onClose,
 }) => {
   const [{ year, month }, setViewMonth] = useState(() => parseIsoYearMonth(selectedDate));
+  const [pickerMode, setPickerMode] = useState<'days' | 'years'>('days');
+  const [yearPageStart, setYearPageStart] = useState(() =>
+    getDecadePageStart(parseIsoYearMonth(selectedDate).year),
+  );
   const onMonthChangeRef = useRef(onMonthChange);
   onMonthChangeRef.current = onMonthChange;
 
@@ -82,17 +97,50 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
     if (visible) {
       const next = parseIsoYearMonth(selectedDate);
       setViewMonth(next);
+      setPickerMode('days');
+      setYearPageStart(getDecadePageStart(next.year));
       onMonthChangeRef.current?.(next.year, next.month);
     }
   }, [visible, selectedDate]);
 
+  const todayYear = useMemo(() => parseIsoYearMonth(todayIso).year, [todayIso]);
+
   const shiftMonth = (delta: number) => {
     const d = new Date(Date.UTC(year, month + delta, 1));
-    const nextYear = d.getUTCFullYear();
+    const nextYear = Math.min(Math.max(d.getUTCFullYear(), MIN_CALENDAR_YEAR), MAX_CALENDAR_YEAR);
     const nextMonth = d.getUTCMonth();
     setViewMonth({ year: nextYear, month: nextMonth });
     onMonthChange?.(nextYear, nextMonth);
   };
+
+  const shiftYearPage = (deltaPages: number) => {
+    setYearPageStart((prev) =>
+      Math.min(
+        Math.max(prev + deltaPages * YEARS_PER_PAGE, MIN_CALENDAR_YEAR),
+        MAX_CALENDAR_YEAR - YEARS_PER_PAGE + 1,
+      ),
+    );
+  };
+
+  const handleTogglePickerMode = () => {
+    if (pickerMode === 'days') {
+      setYearPageStart(getDecadePageStart(year));
+      setPickerMode('years');
+      return;
+    }
+    setPickerMode('days');
+  };
+
+  const handleSelectYear = (pickedYear: number) => {
+    setViewMonth({ year: pickedYear, month });
+    onMonthChange?.(pickedYear, month);
+    setPickerMode('days');
+  };
+
+  const yearOptions = useMemo(
+    () => Array.from({ length: YEARS_PER_PAGE }, (_, idx) => yearPageStart + idx),
+    [yearPageStart],
+  );
 
   const monthTitle = useMemo(() => {
     return new Date(Date.UTC(year, month, 1)).toLocaleDateString('en-US', {
@@ -107,9 +155,15 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
   const handleSelectToday = () => {
     const parsedToday = parseIsoYearMonth(todayIso);
     setViewMonth(parsedToday);
+    setPickerMode('days');
     onSelectDate(todayIso);
     onClose();
   };
+
+  const headerTitle =
+    pickerMode === 'years'
+      ? `${yearOptions[0]} – ${yearOptions[yearOptions.length - 1]}`
+      : monthTitle;
 
   return (
     <Modal
@@ -125,21 +179,40 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
           <View style={styles.headerRow}>
             <TouchableOpacity
               style={styles.navBtn}
-              onPress={() => shiftMonth(-1)}
+              onPress={() => (pickerMode === 'years' ? shiftYearPage(-1) : shiftMonth(-1))}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityLabel="Previous Month"
+              accessibilityLabel={
+                pickerMode === 'years' ? 'Previous Years' : 'Previous Month'
+              }
             >
               <Ionicons name="chevron-back" size={18} color={COLORS.textPrimary} />
             </TouchableOpacity>
 
-            <Text style={styles.monthLabel}>{monthTitle}</Text>
+            <TouchableOpacity
+              style={styles.monthYearBtn}
+              onPress={handleTogglePickerMode}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel={
+                pickerMode === 'years' ? 'Back to Month View' : 'Browse Years'
+              }
+            >
+              <Text style={styles.monthLabel} numberOfLines={1}>
+                {headerTitle}
+              </Text>
+              <Ionicons
+                name={pickerMode === 'years' ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                color={COLORS.blue}
+              />
+            </TouchableOpacity>
 
             <View style={styles.rightControls}>
               <TouchableOpacity
                 style={styles.navBtn}
-                onPress={() => shiftMonth(1)}
+                onPress={() => (pickerMode === 'years' ? shiftYearPage(1) : shiftMonth(1))}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityLabel="Next Month"
+                accessibilityLabel={pickerMode === 'years' ? 'Next Years' : 'Next Month'}
               >
                 <Ionicons name="chevron-forward" size={18} color={COLORS.textPrimary} />
               </TouchableOpacity>
@@ -154,86 +227,130 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
             </View>
           </View>
 
-          {/* Weekday Headings */}
-          <View style={styles.weekdayRow}>
-            {WEEKDAY_LABELS.map((day) => (
-              <View key={day} style={styles.weekdayCell}>
-                <Text style={styles.weekdayText}>{day}</Text>
-              </View>
-            ))}
-          </View>
-
-          {/* Calendar Grid */}
-          <View style={styles.grid}>
-            {grid.map((cell) => {
-              const isSelected = cell.dateString === selectedDate;
-              const isToday = cell.dateString === todayIso;
-              const markers = markersByDate[cell.dateString];
-
-              return (
-                <TouchableOpacity
-                  key={cell.dateString}
-                  style={styles.daySlot}
-                  onPress={() => {
-                    onSelectDate(cell.dateString);
-                    onClose();
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <View
+          {pickerMode === 'years' ? (
+            <View style={styles.yearGrid}>
+              {yearOptions.map((optionYear) => {
+                const isSelectedYear = optionYear === year;
+                const isCurrentYear = optionYear === todayYear;
+                return (
+                  <TouchableOpacity
+                    key={optionYear}
                     style={[
-                      styles.dayCircle,
-                      isToday && !isSelected && styles.todayCircle,
-                      isSelected && styles.selectedCircle,
+                      styles.yearCell,
+                      isCurrentYear && !isSelectedYear && styles.currentYearCell,
+                      isSelectedYear && styles.selectedYearCell,
                     ]}
+                    onPress={() => handleSelectYear(optionYear)}
+                    activeOpacity={0.75}
                   >
                     <Text
                       style={[
-                        styles.dayText,
-                        !cell.inCurrentMonth && styles.outsideMonthText,
-                        isToday && !isSelected && styles.todayText,
-                        isSelected && styles.selectedDayText,
+                        styles.yearCellText,
+                        isCurrentYear && !isSelectedYear && styles.currentYearText,
+                        isSelectedYear && styles.selectedYearText,
                       ]}
                     >
-                      {cell.dayNumber}
+                      {optionYear}
                     </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : (
+            <>
+              {/* Weekday Headings */}
+              <View style={styles.weekdayRow}>
+                {WEEKDAY_LABELS.map((day) => (
+                  <View key={day} style={styles.weekdayCell}>
+                    <Text style={styles.weekdayText}>{day}</Text>
                   </View>
+                ))}
+              </View>
 
-                  <View style={styles.dotRow}>
-                    {markers?.hasHearing && (
+              {/* Calendar Grid */}
+              <View style={styles.grid}>
+                {grid.map((cell) => {
+                  const isSelected = cell.dateString === selectedDate;
+                  const isToday = cell.dateString === todayIso;
+                  const markers = markersByDate[cell.dateString];
+
+                  return (
+                    <TouchableOpacity
+                      key={cell.dateString}
+                      style={styles.daySlot}
+                      onPress={() => {
+                        onSelectDate(cell.dateString);
+                        onClose();
+                      }}
+                      activeOpacity={0.7}
+                    >
                       <View
                         style={[
-                          styles.dot,
-                          { backgroundColor: isSelected ? COLORS.blueBadge : COLORS.blue },
+                          styles.dayCircle,
+                          isToday && !isSelected && styles.todayCircle,
+                          isSelected && styles.selectedCircle,
                         ]}
-                      />
-                    )}
-                    {markers?.hasTask && (
-                      <View
-                        style={[
-                          styles.dot,
-                          { backgroundColor: isSelected ? COLORS.redLight : COLORS.red },
-                        ]}
-                      />
-                    )}
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+                      >
+                        <Text
+                          style={[
+                            styles.dayText,
+                            !cell.inCurrentMonth && styles.outsideMonthText,
+                            isToday && !isSelected && styles.todayText,
+                            isSelected && styles.selectedDayText,
+                          ]}
+                        >
+                          {cell.dayNumber}
+                        </Text>
+                      </View>
+
+                      <View style={styles.dotRow}>
+                        {markers?.hasHearing && (
+                          <View
+                            style={[
+                              styles.dot,
+                              { backgroundColor: isSelected ? COLORS.blueBadge : COLORS.blue },
+                            ]}
+                          />
+                        )}
+                        {markers?.hasTask && (
+                          <View
+                            style={[
+                              styles.dot,
+                              { backgroundColor: isSelected ? COLORS.redLight : COLORS.red },
+                            ]}
+                          />
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
           {/* Legend & Actions */}
           <View style={styles.footerRow}>
-            <View style={styles.legend}>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: COLORS.blue }]} />
-                <Text style={styles.legendText}>Hearing</Text>
+            {pickerMode === 'years' ? (
+              <TouchableOpacity
+                style={styles.backToDaysBtn}
+                onPress={() => setPickerMode('days')}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="calendar-outline" size={14} color={COLORS.textSecondary} />
+                <Text style={styles.backToDaysText}>Back to dates</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.legend}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: COLORS.blue }]} />
+                  <Text style={styles.legendText}>Hearing</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: COLORS.red }]} />
+                  <Text style={styles.legendText}>Deadline</Text>
+                </View>
               </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: COLORS.red }]} />
-                <Text style={styles.legendText}>Deadline</Text>
-              </View>
-            </View>
+            )}
 
             <TouchableOpacity style={styles.todayBtn} onPress={handleSelectToday} activeOpacity={0.75}>
               <Ionicons name="today-outline" size={14} color={COLORS.blue} />
@@ -285,10 +402,68 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: SPACING.md,
   },
+  monthYearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: 4,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceSubtle,
+  },
   monthLabel: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: COLORS.textPrimary,
+  },
+  yearGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: SPACING.sm,
+    paddingVertical: SPACING.xs,
+  },
+  yearCell: {
+    width: '31.5%',
+    paddingVertical: 14,
+    borderRadius: RADIUS.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  currentYearCell: {
+    backgroundColor: COLORS.blueLight,
+    borderColor: COLORS.blue,
+  },
+  selectedYearCell: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  yearCellText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  currentYearText: {
+    color: COLORS.blue,
+    fontWeight: '800',
+  },
+  selectedYearText: {
+    color: COLORS.textInverse,
+    fontWeight: '800',
+  },
+  backToDaysBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  backToDaysText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
   },
   rightControls: {
     flexDirection: 'row',

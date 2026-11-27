@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   multiline: {
-    height: 90,
+    minHeight: 90,
     textAlignVertical: 'top',
     paddingTop: SPACING.sm,
   },

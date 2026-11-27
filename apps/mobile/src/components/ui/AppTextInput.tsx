@@ -22,6 +22,7 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
   error,
   leftIcon,
   isPassword = false,
+  multiline = false,
   style,
   ...props
 }) => {
@@ -34,15 +35,17 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
       <View
         style={[
           styles.inputContainer,
+          multiline && styles.multilineContainer,
           isFocused && styles.inputFocused,
           error ? styles.inputError : null,
         ]}
       >
         {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
         <TextInput
-          style={[styles.input, style]}
+          style={[styles.input, multiline && styles.multilineInput, style]}
           placeholderTextColor={COLORS.textMuted}
           secureTextEntry={isPassword && !showPassword}
+          multiline={multiline}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           {...props}
@@ -86,6 +89,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     height: 48,
   },
+  multilineContainer: {
+    height: undefined,
+    minHeight: 96,
+    alignItems: 'flex-start',
+    paddingVertical: SPACING.xs,
+  },
   inputFocused: {
     borderColor: COLORS.primary,
   },
@@ -103,6 +112,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textPrimary,
     height: '100%',
+  },
+  multilineInput: {
+    height: undefined,
+    minHeight: 84,
+    textAlignVertical: 'top',
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.sm,
   },
   errorText: {
     fontSize: 12,
