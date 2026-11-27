@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,98 +6,154 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { SearchBar } from '../../src/components/ui/SearchBar';
 import { FilterPills } from '../../src/components/ui/FilterPills';
 import { CaseCard } from '../../src/components/ui/CaseCard';
-import { apiClient } from '../../src/lib/api-client';
-
-interface CaseItem {
-  id: string;
-  title: string;
-  status: 'ONGOING' | 'COMPLETED' | 'ON HOLD';
-  subtitle: string;
-  nextHearingDate: string;
-}
-
-const INITIAL_CASES: CaseItem[] = [
-  {
-    id: '1',
-    title: 'Sharma vs Singh',
-    status: 'ONGOING',
-    subtitle: 'Civil • District Court • 2024/00123',
-    nextHearingDate: '24 Sep 2025',
-  },
-  {
-    id: '2',
-    title: 'ABC Ltd vs XYZ',
-    status: 'ONGOING',
-    subtitle: 'Commercial • High Court • 2024/00347',
-    nextHearingDate: '12 Oct 2025',
-  },
-  {
-    id: '3',
-    title: 'Patel vs State',
-    status: 'ONGOING',
-    subtitle: 'Criminal • Sessions Court • 2024/00109',
-    nextHearingDate: '21 Nov 2025',
-  },
-  {
-    id: '4',
-    title: 'Mehta vs Ramesh',
-    status: 'ON HOLD',
-    subtitle: 'Civil • District Court • 2024/00321',
-    nextHearingDate: '18 Dec 2025',
-  },
-];
+import { AppButton } from '../../src/components/ui/AppButton';
+import {
+  CASE_FILTERS,
+  CASE_FILTER_STATUS,
+  CaseFilter,
+  CaseListItem,
+  caseStatusLabel,
+  caseStatusVariant,
+  casesService,
+  formatCaseDate,
+} from '../../src/services/cases.service';
 
 export default function MyCasesScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState('All');
-  const [cases, setCases] = useState<CaseItem[]>(INITIAL_CASES);
-  const [refreshing, setRefreshing] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [selectedFilter, setSelectedFilter] = useState<CaseFilter>('All');
+  const [cases, setCases] = useState<CaseListItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchCases = async () => {
-    try {
-      const res = await apiClient.get<CaseItem[]>('/cases');
-      if (Array.isArray(res) && res.length > 0) {
-        setCases(res);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadCases = useCallback(
+    async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (mode === 'initial') {
+        setIsLoading(true);
       }
-    } catch {
-      // Retains Figma cases on fresh dev database
+      setError(null);
+
+      try {
+        const status = selectedFilter === 'All' ? undefined : CASE_FILTER_STATUS[selectedFilter];
+        const response = await casesService.list({
+          search: debouncedSearch || undefined,
+          status,
+          limit: 50,
+          sortBy: 'createdAt',
+          sortOrder: 'desc',
+        });
+        setCases(response.data ?? []);
+      } catch (err) {
+        setCases([]);
+        setError(err instanceof Error ? err.message : 'Unable to load cases');
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [debouncedSearch, selectedFilter],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadCases();
+    }, [loadCases]),
+  );
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    void loadCases('refresh');
+  };
+
+  const hasActiveQuery = debouncedSearch.length > 0 || selectedFilter !== 'All';
+
+  const handleFilterSelect = (option: string) => {
+    if ((CASE_FILTERS as readonly string[]).includes(option)) {
+      setSelectedFilter(option as CaseFilter);
     }
   };
 
-  useEffect(() => {
-    fetchCases();
-  }, []);
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.stateContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.stateText}>Loading cases…</Text>
+        </View>
+      );
+    }
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchCases();
-    setRefreshing(false);
+    if (error) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Text style={styles.stateTitle}>Could not load cases</Text>
+          <Text style={styles.stateText}>{error}</Text>
+          <AppButton
+            title="Retry"
+            onPress={() => void loadCases()}
+            variant="secondary"
+            style={styles.retryButton}
+          />
+        </View>
+      );
+    }
+
+    if (cases.length === 0) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons
+            name={hasActiveQuery ? 'search-outline' : 'folder-open-outline'}
+            size={40}
+            color={COLORS.textMuted}
+          />
+          <Text style={styles.stateTitle}>
+            {hasActiveQuery ? 'No cases found' : 'No cases yet'}
+          </Text>
+          <Text style={styles.stateText}>
+            {hasActiveQuery
+              ? 'Try a different search term or filter.'
+              : 'Create your first case to get started.'}
+          </Text>
+          {!hasActiveQuery && (
+            <AppButton
+              title="New Case"
+              onPress={() => router.push('/cases/new')}
+              style={styles.retryButton}
+            />
+          )}
+        </View>
+      );
+    }
+
+    return cases.map((item) => (
+      <CaseCard
+        key={item.id}
+        title={item.title}
+        subtitle={`${item.caseNumber} · ${item.court}`}
+        status={caseStatusLabel(item.status)}
+        statusVariant={caseStatusVariant(item.status)}
+        nextHearingDate={item.nextHearingDate ? formatCaseDate(item.nextHearingDate) : undefined}
+        onPress={() => router.push(`/cases/${item.id}`)}
+      />
+    ));
   };
-
-  const filteredCases = useMemo(() => {
-    return cases.filter((c) => {
-      const matchesSearch =
-        c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.subtitle.toLowerCase().includes(searchQuery.toLowerCase());
-
-      if (!matchesSearch) return false;
-
-      if (selectedFilter === 'All') return true;
-      if (selectedFilter === 'Ongoing') return c.status === 'ONGOING';
-      if (selectedFilter === 'Completed') return c.status === 'COMPLETED';
-      if (selectedFilter === 'On Hold') return c.status === 'ON HOLD';
-      return true;
-    });
-  }, [cases, searchQuery, selectedFilter]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -107,7 +163,7 @@ export default function MyCasesScreen() {
           <Text style={styles.title}>My Cases</Text>
           <TouchableOpacity
             style={styles.addButton}
-            onPress={() => router.push('/cases/1')}
+            onPress={() => router.push('/cases/new')}
             activeOpacity={0.8}
           >
             <Ionicons name="add" size={22} color={COLORS.textInverse} />
@@ -124,9 +180,9 @@ export default function MyCasesScreen() {
 
         {/* Filter Pills */}
         <FilterPills
-          options={['All', 'Ongoing', 'Completed', 'On Hold']}
+          options={[...CASE_FILTERS]}
           selected={selectedFilter}
-          onSelect={setSelectedFilter}
+          onSelect={handleFilterSelect}
         />
 
         {/* Cases List */}
@@ -135,29 +191,13 @@ export default function MyCasesScreen() {
           contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
               tintColor={COLORS.primary}
             />
           }
         >
-          {filteredCases.map((item) => (
-            <CaseCard
-              key={item.id}
-              title={item.title}
-              subtitle={item.subtitle}
-              status={item.status}
-              statusVariant={item.status}
-              nextHearingDate={item.nextHearingDate}
-              onPress={() => router.push(`/cases/${item.id}`)}
-            />
-          ))}
-
-          {filteredCases.length === 0 && (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No cases match your filter</Text>
-            </View>
-          )}
+          {renderContent()}
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -195,12 +235,25 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: SPACING.xxl,
   },
-  emptyContainer: {
+  stateContainer: {
     paddingVertical: SPACING.xxxl,
     alignItems: 'center',
+    gap: SPACING.xs,
   },
-  emptyText: {
-    fontSize: 14,
+  stateTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginTop: SPACING.sm,
+  },
+  stateText: {
+    fontSize: 13,
     color: COLORS.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: SPACING.lg,
+  },
+  retryButton: {
+    marginTop: SPACING.md,
+    minWidth: 140,
   },
 });

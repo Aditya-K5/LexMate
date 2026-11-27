@@ -115,7 +115,7 @@ Next implementation sequence:
 6. [COMPLETED] Implement shared types/validation packages.
 7. [COMPLETED] Implement the mobile design system from Figma (tokens, UI components, 8 core screens, and authentication).
 8. [COMPLETED] Implement navigation and app shell (bottom tabs, deep linking, query-string@7.1.3 fix for expo-router).
-9. Implement Cases module (backend API & full data sync).
+9. [COMPLETED] Implement Cases module (backend API & full data sync). — Phase 6
 10. Implement Clients module (backend API & full data sync).
 11. Implement Hearings/Calendar (backend API & full data sync).
 12. Implement Documents.
@@ -172,3 +172,121 @@ When working on LexMate:
 - Keep security and tenant isolation in mind for every backend feature.
 - Prefer incremental, testable changes.
 - Do not claim a feature is complete unless the implementation, validation, tests, and relevant states are addressed.
+
+---
+
+# Phase 6 Audit — Cases Feature (2026-09-26)
+
+## Status
+Implementation and automated validation complete. The Figma UI was reused as-is;
+no screen was redesigned, reinterpreted, or replaced.
+
+## Features Implemented
+| # | Scope item | Where |
+|---|---|---|
+| 1 | Cases list | `app/(tabs)/cases.tsx` (API-backed, paginated, pull-to-refresh) |
+| 2 | Case search | `SearchBar` + 350 ms debounce to `?search=` (title, caseNumber, caseType, court, client name) |
+| 3 | Case filters | `FilterPills` to `?status=`; All / Ongoing / Completed / On Hold |
+| 4 | Create Case | `app/cases/new.tsx` + `src/components/forms/CaseForm.tsx` |
+| 5 | Case Details | `app/cases/[id].tsx` (Overview / Timeline / Documents / Tasks) |
+| 6 | Edit Case | `app/cases/edit.tsx` (reuses `CaseForm` with `mode="edit"`) |
+| 7 | Case status | Status pills map to the API enum; editable in both forms |
+| 8 | Case metadata | caseType, caseNumber, court, judge, client, assigned lawyer, summary |
+| 9 | Client association | org-scoped client picker; cross-tenant link blocked server-side |
+| 10 | Court information | Court meta card and Case Summary row |
+| 11 | Case number | List subtitle, hero line, details row, unique-per-org conflict handling |
+| 12 | Next hearing | List card, meta card, details row; `null` clears it on edit |
+| 13 | Case timeline | `hearings` + `timelineEvents` merged, date-desc, rendered with `ScheduleCard` |
+| 14 | Case navigation | list -> detail -> edit -> back; list refetches via `useFocusEffect` |
+| 15 | Empty/loading/error | Dedicated states on list, detail, create, and edit screens |
+
+## API Endpoints Used
+- `GET   /api/v1/cases` — list; `search`, `status`, `clientId`, `page`, `limit`, `sortBy`, `sortOrder`
+- `GET   /api/v1/cases/:id` — detail (client, hearings, documents, tasks, timelineEvents, financials)
+- `POST  /api/v1/cases` — create
+- `PATCH /api/v1/cases/:id` — update
+- `GET   /api/v1/clients` — client picker source
+- `POST  /api/v1/clients` — inline add-client from the case form
+
+Guarded by `JwtAuthGuard` + `PermissionsGuard` with `CASE_READ` / `CASE_CREATE` /
+`CASE_UPDATE` and `CLIENT_READ` / `CLIENT_CREATE`.
+
+## Database Changes
+**None.** The existing `Case`, `Client`, `Hearing`, `Document`, `Task`,
+`TimelineEvent`, and `Payment` models already supported every Phase 6
+requirement, so no migration was generated and no schema was altered.
+
+## Backend Files Changed
+- `src/modules/cases/cases.service.ts` — org scoping, search, filters, sorting,
+  pagination, detail aggregation, financials rollup, audit logging, Prisma error mapping
+- `src/modules/cases/cases.controller.ts` — permission decorators, UUID param validation
+- `src/modules/cases/dto/create-case.dto.ts` (new) — class-validator create DTO
+- `src/modules/cases/dto/update-case.dto.ts` (new) — partial update DTO, `null` clears hearing date
+- `src/modules/cases/dto/query-cases.dto.ts` (new) — typed list query
+- `src/modules/clients/clients.service.ts`, `clients.controller.ts`, `dto/*` — client lookup for the picker
+- `test/cases.http-spec.ts` (new) — 50-check acceptance suite
+- `package.json` — added `test:cases`
+
+## Mobile Files Changed
+- `app/(tabs)/cases.tsx` — mock data removed; real API list, search, filters, states
+- `app/cases/[id].tsx` — mock data removed; real detail, 4 tabs bound to API arrays
+- `app/cases/new.tsx` — Phase 5 shell replaced with the wired create form
+- `app/cases/edit.tsx` (new) — edit screen
+- `app/cases/_layout.tsx` — registered the `edit` route
+- `src/services/cases.service.ts` (new) — types, endpoints, Figma-to-API status mapping, formatters
+- `src/services/clients.service.ts` (new) — client types and endpoints
+- `src/components/forms/CaseForm.tsx` (new) — shared create/edit form
+- `src/hooks/useClients.ts` (new) — client loading hook
+- `src/lib/api-client.ts` — envelope unwrapping so services return domain shapes
+
+## Tests Performed
+- `pnpm run typecheck` (turbo, all 10 tasks) — **PASS**
+- `pnpm run lint` (eslint) — **PASS**, zero violations
+- `pnpm --filter @lexmate/api test` — **PASS**, 11/11 auth, RBAC, tenant-isolation checks
+- `pnpm --filter @lexmate/api test:cases` — **PASS**, 50/50 checks across 12 groups
+- `npx expo export --platform android` — **PASS**, 3.36 MB Hermes bundle
+- Bundle artifacts and temp logs removed after the run
+
+Tenant-isolation evidence from the suite: cross-tenant `GET /cases/:id` -> 403;
+cross-tenant `PATCH /cases/:id` -> 403 with the record verified unchanged; linking
+a foreign `clientId` -> 403 on both create and re-parent; duplicate case number
+-> 409; invalid status and date -> 400; unauthenticated access -> 401.
+
+## Android Verification
+**Not performed in this session.** The automated suite and the Android bundle
+check passed, but the on-device walkthrough (Expo Go on the physical Android
+device) still needs to be run by a human. See "Requiring Human Review".
+
+## Known Issues / Follow-ups
+1. The "Add Document" button on Case Details navigates to the Documents shell,
+   which is still a placeholder. This is pre-existing Phase 5 UI and was
+   intentionally not built out in Phase 6.
+2. The "Share Case Summary" action in the overflow menu is still a no-op, as it
+   was in Phase 5.
+3. The list requests `limit: 50` with no infinite scroll. Adequate for Phase 6;
+   a `meta.totalPages`-driven paginator is a later-phase concern.
+4. `nextHearingDate` is entered as a `YYYY-MM-DD` text field to match the
+   existing Figma form. A native date picker would be better UX but is a UI
+   addition, so it was left out of this phase.
+5. `CaseWritePayload` does not expose `assignedLawyerId`; lawyer assignment is
+   read-only because the Phase 5 form has no lawyer picker.
+6. The detail screen renders `hearings` and `timelineEvents` in one merged,
+   date-sorted Timeline list. If product wants them separated, that is a small,
+   isolated change to `buildTimeline`.
+
+## Requiring Human Review
+1. **On-device Android run** of the end-to-end flow: login -> dashboard -> cases
+   -> create -> list -> detail -> edit -> persist -> search -> filter -> logout
+   -> login -> data still present.
+2. **Confirm the mobile API base URL** in `apps/mobile/.env` points at a host
+   reachable from the physical device, not `localhost`.
+3. **Figma fidelity check** on a real device: the screens were wired to live
+   data with no layout changes, but dynamic values (long case titles, long court
+   names, many timeline entries) were never visually confirmed against Figma.
+4. **Status label wording**: the "On Hold" pill maps to the API's `PENDING`.
+   Confirm this matches product intent before `PENDING` is reused elsewhere.
+
+## Phase 7 Not Started
+Calendar, Documents, Payments, AI, and Notifications remain untouched as
+instructed.
+

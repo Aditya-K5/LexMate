@@ -5,6 +5,7 @@ export default function CasesLayout() {
     <Stack>
       <Stack.Screen name="[id]" options={{ title: 'Case Details' }} />
       <Stack.Screen name="new" options={{ title: 'New Case' }} />
+      <Stack.Screen name="edit" options={{ title: 'Edit Case' }} />
     </Stack>
   );
 }

@@ -13,6 +13,7 @@
     "prisma:push": "prisma db push",
     "test": "nest build && tsx test/auth-and-authz.spec.ts",
     "test:auth": "nest build && tsx test/auth-and-authz.spec.ts",
+    "test:cases": "nest build && tsx test/cases.http-spec.ts",
     "test:http": "nest build && tsx test/auth.http-spec.ts",
     "clean": "rimraf dist"
   },

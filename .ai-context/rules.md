@@ -1,5 +1,11 @@
 # LexMate - Coding Rules
+UI IMPLEMENTATION RULE:
 
+The approved Figma design is the visual source of truth.
+
+The coding agent must implement the Figma design, not design a new interface.
+
+If a UI decision is not represented in Figma and cannot be derived from an existing design-system pattern, the agent must ask the human for clarification rather than inventing the UI.
 ## 1. Development Rules
 
 1. Use TypeScript throughout the project.

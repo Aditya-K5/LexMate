@@ -14,6 +14,41 @@ export class ApiError extends Error {
   }
 }
 
+export interface PageMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  meta: PageMeta;
+}
+
+interface ApiEnvelope<T> {
+  success: boolean;
+  data: T;
+  timestamp?: string;
+}
+
+/**
+ * The LexMate API wraps every successful response in a
+ * `{ success, data, timestamp }` envelope (TransformInterceptor).
+ * Domain entities never contain both `success` and `data` keys, so this
+ * check is a safe discriminator for the transport envelope.
+ */
+const isApiEnvelope = (value: unknown): value is ApiEnvelope<unknown> =>
+  typeof value === 'object' &&
+  value !== null &&
+  'success' in value &&
+  'data' in value &&
+  typeof (value as ApiEnvelope<unknown>).success === 'boolean';
+
+function unwrapEnvelope<T>(payload: unknown): T {
+  return isApiEnvelope(payload) ? (payload.data as T) : (payload as T);
+}
+
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
 }
@@ -72,7 +107,8 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     return {} as T;
   }
 
-  return response.json() as Promise<T>;
+  const payload = (await response.json()) as unknown;
+  return unwrapEnvelope<T>(payload);
 }
 
 export const apiClient = {

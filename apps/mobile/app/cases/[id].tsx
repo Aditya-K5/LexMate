@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,8 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,51 +19,120 @@ import { SegmentedTabs } from '../../src/components/ui/SegmentedTabs';
 import { DocumentCard } from '../../src/components/ui/DocumentCard';
 import { ScheduleCard } from '../../src/components/ui/ScheduleCard';
 import { AppButton } from '../../src/components/ui/AppButton';
-import { apiClient } from '../../src/lib/api-client';
+import {
+  casesService,
+  CaseDetail,
+  CaseTask,
+  formatCaseCurrency,
+  formatCaseDate,
+  caseStatusLabel,
+  caseStatusVariant,
+} from '../../src/services/cases.service';
+
+type TimelineEntry = {
+  id: string;
+  date: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  accent: string;
+};
+
+const HEARING_ACCENTS: Record<string, string> = {
+  SCHEDULED: COLORS.blue,
+  ADJOURNED: COLORS.amber,
+  COMPLETED: COLORS.green,
+  CANCELLED: COLORS.textMuted,
+};
+
+const HEARING_BADGES: Record<string, string> = {
+  SCHEDULED: 'HEARING',
+  ADJOURNED: 'ON HOLD',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+};
+
+const EVENT_BADGES: Record<string, string> = {
+  HEARING: 'HEARING',
+  FILING: 'FILING',
+  ORDER: 'ORDER',
+  MEETING: 'MEETING',
+  NOTE: 'NOTE',
+};
+
+const EVENT_ACCENTS: Record<string, string> = {
+  HEARING: COLORS.blue,
+  FILING: COLORS.green,
+  ORDER: COLORS.amber,
+  MEETING: COLORS.blue,
+  NOTE: COLORS.textMuted,
+};
+
+const TASK_STATUS_LABELS: Record<CaseTask['status'], string> = {
+  PENDING: 'Pending',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+};
 
 export default function CaseDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('Overview');
 
-  // Case details matching Figma Screen 4
-  const [caseData, setCaseData] = useState({
-    title: 'Sharma vs Singh',
-    status: 'ONGOING',
-    caseType: 'Civil Suit',
-    court: 'District Court',
-    caseNumber: '2024/00123',
-    clientName: 'Raj Sharma',
-    clientId: '1',
-    nextHearingDate: '24 Sep 2025',
-    parties: 'Sharma (Plaintiff) vs Singh (Defendant)',
-    currentStage: 'Evidence',
-    financials: {
-      totalFee: '₹50,000',
-      paid: '₹30,000',
-      pending: '₹20,000',
+  const [caseData, setCaseData] = useState<CaseDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadCase = useCallback(
+    async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (!id) {
+        setError('No case was selected.');
+        setIsLoading(false);
+        return;
+      }
+
+      if (mode === 'initial') {
+        setIsLoading(true);
+      }
+      setError(null);
+
+      try {
+        const record = await casesService.get(id);
+        setCaseData(record);
+      } catch (err) {
+        setCaseData(null);
+        setError(
+          err instanceof Error ? err.message : 'Unable to load this case. Please try again.',
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     },
-  });
+    [id],
+  );
 
   useEffect(() => {
-    const fetchCaseDetails = async () => {
-      try {
-        if (id && id !== '1') {
-          const res = await apiClient.get<typeof caseData>(`/cases/${id}`);
-          if (res) setCaseData((prev) => ({ ...prev, ...res }));
-        }
-      } catch {
-        // Retains Figma showcase data
-      }
-    };
-    fetchCaseDetails();
-  }, [id]);
+    void loadCase();
+  }, [loadCase]);
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    void loadCase('refresh');
+  };
+
+  const handleEdit = () => {
+    if (caseData) {
+      router.push({ pathname: '/cases/edit', params: { id: caseData.id } });
+    }
+  };
 
   const handleMoreOptions = () => {
     Alert.alert('Case Options', 'Select an action for this case', [
-      { text: 'Edit Case' },
+      { text: 'Edit Case', onPress: handleEdit },
       { text: 'Share Case Summary' },
-      { text: 'Archive Case', style: 'destructive' },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
@@ -69,6 +140,73 @@ export default function CaseDetailsScreen() {
   const handleAddDocument = () => {
     router.push('/documents');
   };
+
+  const buildTimeline = (record: CaseDetail): TimelineEntry[] => {
+    const fromHearings: TimelineEntry[] = record.hearings.map((hearing) => ({
+      id: hearing.id,
+      date: hearing.date,
+      title: hearing.title,
+      subtitle: [formatCaseDate(hearing.date), hearing.court, hearing.judge]
+        .filter((part) => Boolean(part) && part !== '—')
+        .join(' • '),
+      badge: HEARING_BADGES[hearing.status] ?? hearing.status,
+      accent: HEARING_ACCENTS[hearing.status] ?? COLORS.blue,
+    }));
+
+    const fromEvents: TimelineEntry[] = record.timelineEvents.map((event) => ({
+      id: event.id,
+      date: event.date,
+      title: event.title,
+      subtitle: [formatCaseDate(event.date), event.description]
+        .filter((part) => Boolean(part) && part !== '—')
+        .join(' • '),
+      badge: EVENT_BADGES[event.type] ?? event.type,
+      accent: EVENT_ACCENTS[event.type] ?? COLORS.textMuted,
+    }));
+
+    return [...fromHearings, ...fromEvents].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.container}>
+          <ScreenHeader title="Case Details" centeredTitle showBack />
+          <View style={styles.stateContainer}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+            <Text style={styles.stateText}>Loading case…</Text>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !caseData) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.container}>
+          <ScreenHeader title="Case Details" centeredTitle showBack />
+          <View style={styles.stateContainer}>
+            <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+            <Text style={styles.stateTitle}>Could not load this case</Text>
+            <Text style={styles.stateText}>{error}</Text>
+            <AppButton
+              title="Retry"
+              onPress={() => void loadCase()}
+              variant="outline"
+              style={styles.retryButton}
+            />
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const financials = caseData.financials;
+  const hasFinancials = financials.paymentCount > 0;
+  const timeline = buildTimeline(caseData);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -88,12 +226,22 @@ export default function CaseDetailsScreen() {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={COLORS.primary}
+            />
+          }
         >
           {/* Top Title & Status Block */}
           <View style={styles.heroSection}>
             <View style={styles.heroTitleRow}>
               <Text style={styles.heroTitle}>{caseData.title}</Text>
-              <StatusBadge label={caseData.status} variant="ONGOING" />
+              <StatusBadge
+                label={caseStatusLabel(caseData.status)}
+                variant={caseStatusVariant(caseData.status)}
+              />
             </View>
             <Text style={styles.heroSubtitle}>
               {caseData.caseType} • {caseData.court} • Case No: {caseData.caseNumber}
@@ -108,7 +256,7 @@ export default function CaseDetailsScreen() {
               activeOpacity={0.7}
             >
               <Text style={styles.metaLabel}>Client</Text>
-              <Text style={styles.metaValue} numberOfLines={1}>{caseData.clientName}</Text>
+              <Text style={styles.metaValue} numberOfLines={1}>{caseData.client?.name ?? '—'}</Text>
             </TouchableOpacity>
 
             <View style={styles.metaCard}>
@@ -118,7 +266,9 @@ export default function CaseDetailsScreen() {
 
             <View style={styles.metaCard}>
               <Text style={styles.metaLabel}>Next Hearing</Text>
-              <Text style={styles.metaValue} numberOfLines={1}>{caseData.nextHearingDate}</Text>
+              <Text style={styles.metaValue} numberOfLines={1}>
+                {formatCaseDate(caseData.nextHearingDate)}
+              </Text>
             </View>
           </View>
 
@@ -136,49 +286,85 @@ export default function CaseDetailsScreen() {
               <Text style={styles.sectionHeading}>Case Summary</Text>
               <View style={styles.card}>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Parties</Text>
-                  <Text style={styles.summaryValue} numberOfLines={1}>
-                    {caseData.parties}
-                  </Text>
-                </View>
-                <View style={styles.summaryRow}>
                   <Text style={styles.summaryLabel}>Case Type</Text>
                   <Text style={styles.summaryValue}>{caseData.caseType}</Text>
                 </View>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Current Stage</Text>
-                  <Text style={styles.summaryValue}>{caseData.currentStage}</Text>
+                  <Text style={styles.summaryLabel}>Court</Text>
+                  <Text style={styles.summaryValue}>{caseData.court}</Text>
+                </View>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Case Number</Text>
+                  <Text style={styles.summaryValue}>{caseData.caseNumber}</Text>
+                </View>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Judge</Text>
+                  <Text style={styles.summaryValue}>{caseData.judge || '—'}</Text>
+                </View>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Client</Text>
+                  <Text style={styles.summaryValue} numberOfLines={1}>
+                    {caseData.client?.name ?? '—'}
+                  </Text>
+                </View>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Assigned Lawyer</Text>
+                  <Text style={styles.summaryValue} numberOfLines={1}>
+                    {caseData.assignedLawyer?.name ?? 'Unassigned'}
+                  </Text>
                 </View>
                 <View style={[styles.summaryRow, { borderBottomWidth: 0 }]}>
                   <Text style={styles.summaryLabel}>Next Hearing</Text>
-                  <Text style={styles.summaryValue}>{caseData.nextHearingDate}</Text>
+                  <Text style={styles.summaryValue}>
+                    {formatCaseDate(caseData.nextHearingDate)}
+                  </Text>
                 </View>
               </View>
+
+              {/* Case Summary text */}
+              {caseData.summary ? (
+                <>
+                  <Text style={[styles.sectionHeading, { marginTop: SPACING.lg }]}>
+                    Description
+                  </Text>
+                  <View style={styles.card}>
+                    <Text style={styles.summaryBody}>{caseData.summary}</Text>
+                  </View>
+                </>
+              ) : null}
 
               {/* Financials */}
               <Text style={[styles.sectionHeading, { marginTop: SPACING.lg }]}>Financials</Text>
-              <View style={styles.financialsRow}>
-                <View style={styles.financialCard}>
-                  <Text style={styles.financialLabel}>Total Fee</Text>
-                  <Text style={[styles.financialValue, { color: COLORS.textPrimary }]}>
-                    {caseData.financials.totalFee}
-                  </Text>
-                </View>
+              {hasFinancials ? (
+                <View style={styles.financialsRow}>
+                  <View style={styles.financialCard}>
+                    <Text style={styles.financialLabel}>Total Fee</Text>
+                    <Text style={[styles.financialValue, { color: COLORS.textPrimary }]}>
+                      {formatCaseCurrency(financials.totalFee, financials.currency)}
+                    </Text>
+                  </View>
 
-                <View style={styles.financialCard}>
-                  <Text style={styles.financialLabel}>Paid</Text>
-                  <Text style={[styles.financialValue, { color: COLORS.green }]}>
-                    {caseData.financials.paid}
-                  </Text>
-                </View>
+                  <View style={styles.financialCard}>
+                    <Text style={styles.financialLabel}>Paid</Text>
+                    <Text style={[styles.financialValue, { color: COLORS.green }]}>
+                      {formatCaseCurrency(financials.paid, financials.currency)}
+                    </Text>
+                  </View>
 
-                <View style={styles.financialCard}>
-                  <Text style={styles.financialLabel}>Pending</Text>
-                  <Text style={[styles.financialValue, { color: COLORS.red }]}>
-                    {caseData.financials.pending}
+                  <View style={styles.financialCard}>
+                    <Text style={styles.financialLabel}>Pending</Text>
+                    <Text style={[styles.financialValue, { color: COLORS.red }]}>
+                      {formatCaseCurrency(financials.pending, financials.currency)}
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.card}>
+                  <Text style={styles.summaryBody}>
+                    No payments have been recorded for this case yet.
                   </Text>
                 </View>
-              </View>
+              )}
             </View>
           )}
 
@@ -186,74 +372,99 @@ export default function CaseDetailsScreen() {
           {activeTab === 'Timeline' && (
             <View>
               <Text style={styles.sectionHeading}>Hearings & Events Timeline</Text>
-              <ScheduleCard
-                title="Evidence Submission"
-                subtitle="District Court, Room 4 • 24 Sep 2025"
-                badgeLabel="HEARING"
-                badgeVariant="HEARING"
-                accentColor={COLORS.blue}
-              />
-              <ScheduleCard
-                title="Interim Arguments"
-                subtitle="District Court, Room 4 • 14 Aug 2025"
-                badgeLabel="COMPLETED"
-                badgeVariant="COMPLETED"
-                accentColor={COLORS.green}
-              />
-              <ScheduleCard
-                title="Notice Issued to Defendants"
-                subtitle="District Court • 02 Jul 2025"
-                badgeLabel="COMPLETED"
-                badgeVariant="COMPLETED"
-                accentColor={COLORS.textMuted}
-              />
+              {timeline.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Ionicons name="time-outline" size={28} color={COLORS.textMuted} />
+                  <Text style={styles.emptyText}>
+                    No hearings or events recorded for this case yet.
+                  </Text>
+                </View>
+              ) : (
+                timeline.map((entry) => (
+                  <ScheduleCard
+                    key={entry.id}
+                    title={entry.title}
+                    subtitle={entry.subtitle}
+                    badgeLabel={entry.badge}
+                    accentColor={entry.accent}
+                  />
+                ))
+              )}
             </View>
           )}
 
           {/* Tab 3: Documents */}
           {activeTab === 'Documents' && (
             <View>
-              <Text style={styles.sectionHeading}>Case Files ({3})</Text>
-              <DocumentCard
-                title="Petition.pdf"
-                subtitle="Sharma vs Singh • 14 Aug 2025"
-                type="PDF"
-              />
-              <DocumentCard
-                title="Evidence_1.pdf"
-                subtitle="Sharma vs Singh • 02 Sep 2025"
-                type="PDF"
-              />
-              <DocumentCard
-                title="Court Order.pdf"
-                subtitle="Sharma vs Singh • 18 Sep 2025"
-                type="PDF"
-              />
+              <Text style={styles.sectionHeading}>Case Files ({caseData.documents.length})</Text>
+              {caseData.documents.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Ionicons name="document-text-outline" size={28} color={COLORS.textMuted} />
+                  <Text style={styles.emptyText}>No documents attached to this case yet.</Text>
+                </View>
+              ) : (
+                caseData.documents.map((doc) => (
+                  <DocumentCard
+                    key={doc.id}
+                    title={doc.fileName}
+                    subtitle={`${doc.category ?? 'Case Document'} • ${formatCaseDate(doc.createdAt)}`}
+                    type={doc.mimeType}
+                  />
+                ))
+              )}
             </View>
           )}
 
           {/* Tab 4: Tasks */}
           {activeTab === 'Tasks' && (
             <View>
-              <Text style={styles.sectionHeading}>Case Tasks ({2})</Text>
-              <View style={styles.card}>
-                <View style={styles.taskRow}>
-                  <Ionicons name="checkbox-outline" size={20} color={COLORS.primary} />
-                  <View style={{ flex: 1, marginLeft: SPACING.sm }}>
-                    <Text style={styles.taskTitle}>File written submission</Text>
-                    <Text style={styles.taskMeta}>Due: Today • High Priority</Text>
-                  </View>
-                  <StatusBadge label="PENDING" variant="PENDING" />
+              <Text style={styles.sectionHeading}>Case Tasks ({caseData.tasks.length})</Text>
+              {caseData.tasks.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Ionicons name="checkbox-outline" size={28} color={COLORS.textMuted} />
+                  <Text style={styles.emptyText}>No tasks for this case yet.</Text>
                 </View>
-                <View style={[styles.taskRow, { borderBottomWidth: 0, marginTop: SPACING.sm, paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.surfaceSubtle }]}>
-                  <Ionicons name="checkbox-outline" size={20} color={COLORS.primary} />
-                  <View style={{ flex: 1, marginLeft: SPACING.sm }}>
-                    <Text style={styles.taskTitle}>Witness cross-examination notes</Text>
-                    <Text style={styles.taskMeta}>Due: 23 Sep 2025</Text>
-                  </View>
-                  <StatusBadge label="COMPLETED" variant="COMPLETED" />
+              ) : (
+                <View style={styles.card}>
+                  {caseData.tasks.map((task, index) => (
+                    <View
+                      key={task.id}
+                      style={[
+                        styles.taskRow,
+                        index < caseData.tasks.length - 1 && {
+                          borderBottomWidth: 1,
+                          marginBottom: SPACING.sm,
+                          paddingBottom: SPACING.sm,
+                          borderBottomColor: COLORS.surfaceSubtle,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={task.status === 'COMPLETED' ? 'checkmark-circle' : 'checkbox-outline'}
+                        size={20}
+                        color={task.status === 'COMPLETED' ? COLORS.green : COLORS.primary}
+                      />
+                      <View style={styles.taskInfo}>
+                        <Text style={styles.taskTitle}>{task.title}</Text>
+                        <Text style={styles.taskMeta}>
+                          {task.dueDate ? `Due: ${formatCaseDate(task.dueDate)} • ` : ''}
+                          {TASK_STATUS_LABELS[task.status]}
+                        </Text>
+                      </View>
+                      <StatusBadge
+                        label={TASK_STATUS_LABELS[task.status]}
+                        variant={
+                          task.status === 'COMPLETED'
+                            ? 'COMPLETED'
+                            : task.status === 'IN_PROGRESS'
+                              ? 'ONGOING'
+                              : 'PENDING'
+                        }
+                      />
+                    </View>
+                  ))}
                 </View>
-              </View>
+              )}
             </View>
           )}
         </ScrollView>
@@ -275,6 +486,50 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
+  },
+  stateContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.xxxl,
+    gap: SPACING.xs,
+  },
+  stateTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginTop: SPACING.sm,
+  },
+  stateText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: SPACING.lg,
+  },
+  retryButton: {
+    marginTop: SPACING.md,
+    minWidth: 140,
+  },
+  emptyCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    paddingVertical: SPACING.xxl,
+  },
+  emptyText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  summaryBody: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+  },
+  taskInfo: {
+    flex: 1,
+    marginLeft: SPACING.sm,
+    marginRight: SPACING.sm,
   },
   container: {
     flex: 1,
