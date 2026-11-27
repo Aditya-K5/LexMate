@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
-const PC_LAN_IP = '192.168.1.2';
+const PC_LAN_IP = '192.168.43.41';
 const API_PORT = '4000';
 const API_PREFIX = '/api/v1';
 
