@@ -13,7 +13,6 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
-import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
 
 @Module({
@@ -34,7 +33,6 @@ import { AuditModule } from './modules/audit/audit.module';
     TasksModule,
     PaymentsModule,
     NotificationsModule,
-    AiModule,
     AuditModule,
   ],
 })

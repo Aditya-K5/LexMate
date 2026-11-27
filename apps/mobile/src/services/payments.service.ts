@@ -1,7 +1,7 @@
 import { localDb } from '../lib/local-storage';
 import { hydratePaymentItem, toStoredPayment } from '../lib/local-hydrator';
 import { syncEngine } from '../lib/sync-engine';
-import { apiClient, PageMeta } from '../lib/api-client';
+import { apiClient, PageMeta, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
 import type { StatusVariant } from '../components/ui/StatusBadge';
 
@@ -177,12 +177,10 @@ export const paymentsService = {
     const totalPending = Math.max(0, totalAmount - totalCollected);
     const overdueCount = list.filter((p) => p.status === 'OVERDUE').length;
 
-    const page = params.page ?? 1;
-    const limit = params.limit ?? 50;
-    const paginated = list.slice((page - 1) * limit, page * limit);
+    const paginated = paginateItems(list, params.page, params.limit);
 
     return {
-      data: paginated,
+      data: paginated.data,
       summary: {
         totalAmount,
         totalCollected,
@@ -190,12 +188,7 @@ export const paymentsService = {
         overdueCount,
         currency: list[0]?.currency ?? 'INR',
       },
-      meta: {
-        total: list.length,
-        page,
-        limit,
-        totalPages: Math.ceil(list.length / limit) || 1,
-      },
+      meta: paginated.meta,
     };
   },
 

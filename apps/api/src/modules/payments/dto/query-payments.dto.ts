@@ -1,25 +1,8 @@
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { PaymentStatus } from '@prisma/client';
+import { SearchPaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
-export class QueryPaymentsDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number = 20;
-
-  @IsOptional()
-  @IsString()
-  search?: string;
-
+export class QueryPaymentsDto extends SearchPaginationQueryDto {
   @IsOptional()
   @IsEnum(PaymentStatus, {
     message: 'Status must be PENDING, PARTIAL, PAID, OVERDUE, or REFUNDED',

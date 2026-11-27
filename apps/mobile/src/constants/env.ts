@@ -1,6 +1,5 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
-import { z } from 'zod';
 
 const PC_LAN_IP = '192.168.1.2';
 const API_PORT = '4000';
@@ -80,14 +79,12 @@ export const getInitialApiUrl = (): string => {
   return process.env.EXPO_PUBLIC_API_URL || `http://${lanIp}:${API_PORT}${API_PREFIX}`;
 };
 
-const envSchema = z.object({
-  apiUrl: z.string().url().default('http://localhost:4000/api/v1'),
-  appName: z.string().default('LexMate'),
-  environment: z.enum(['development', 'staging', 'production']).default('development'),
-});
+const rawEnv = process.env.EXPO_PUBLIC_ENV;
+const environment: 'development' | 'staging' | 'production' =
+  rawEnv === 'staging' || rawEnv === 'production' ? rawEnv : 'development';
 
-export const ENV = envSchema.parse({
-  apiUrl: getInitialApiUrl(),
+export const ENV = {
+  apiUrl: getInitialApiUrl() || 'http://localhost:4000/api/v1',
   appName: process.env.EXPO_PUBLIC_APP_NAME ?? 'LexMate',
-  environment: process.env.EXPO_PUBLIC_ENV ?? 'development',
-});
+  environment,
+};

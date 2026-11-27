@@ -8,7 +8,7 @@ import {
   toStoredTask,
 } from '../lib/local-hydrator';
 import { syncEngine } from '../lib/sync-engine';
-import { apiClient, Paginated } from '../lib/api-client';
+import { apiClient, Paginated, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
 import type { StatusVariant } from '../components/ui/StatusBadge';
 
@@ -202,19 +202,7 @@ export const casesService = {
       return (new Date(a[key]).getTime() - new Date(b[key]).getTime()) * sortDir;
     });
 
-    const page = params.page ?? 1;
-    const limit = params.limit ?? 50;
-    const paginated = list.slice((page - 1) * limit, page * limit);
-
-    return {
-      data: paginated,
-      meta: {
-        total: list.length,
-        page,
-        limit,
-        totalPages: Math.ceil(list.length / limit) || 1,
-      },
-    };
+    return paginateItems(list, params.page, params.limit);
   },
 
   get: async (caseId: string): Promise<CaseDetail> => {

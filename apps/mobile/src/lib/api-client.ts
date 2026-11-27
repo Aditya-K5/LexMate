@@ -33,6 +33,18 @@ export interface Paginated<T> {
   meta: PageMeta;
 }
 
+export function paginateItems<T>(items: T[], page = 1, limit = 50): Paginated<T> {
+  return {
+    data: items.slice((page - 1) * limit, page * limit),
+    meta: {
+      total: items.length,
+      page,
+      limit,
+      totalPages: Math.ceil(items.length / limit) || 1,
+    },
+  };
+}
+
 interface ApiEnvelope<T> {
   success: boolean;
   data: T;

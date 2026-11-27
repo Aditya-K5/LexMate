@@ -4,7 +4,7 @@ import {
   toStoredNotification,
 } from '../lib/local-hydrator';
 import { syncEngine } from '../lib/sync-engine';
-import { apiClient, PageMeta } from '../lib/api-client';
+import { apiClient, PageMeta, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
 
 export type NotificationType =
@@ -65,19 +65,10 @@ export const notificationsService = {
     if (params.type) list = list.filter((n) => n.type === params.type);
     if (params.unreadOnly) list = list.filter((n) => !n.isRead);
 
-    const page = params.page ?? 1;
-    const limit = params.limit ?? 50;
-    const paginated = list.slice((page - 1) * limit, page * limit);
-
+    const result = paginateItems(list, params.page, params.limit);
     return {
-      data: paginated,
-      meta: {
-        total: list.length,
-        page,
-        limit,
-        totalPages: Math.ceil(list.length / limit) || 1,
-        unreadCount,
-      },
+      data: result.data,
+      meta: { ...result.meta, unreadCount },
     };
   },
 

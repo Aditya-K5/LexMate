@@ -1,34 +1,8 @@
-import { Type } from 'class-transformer';
-import {
-  IsDateString,
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { HearingStatus } from '@prisma/client';
+import { SearchPaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
-export class QueryHearingsDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number = 20;
-
-  @IsOptional()
-  @IsString()
-  search?: string;
-
+export class QueryHearingsDto extends SearchPaginationQueryDto {
   @IsOptional()
   @IsUUID(undefined, { message: 'Case ID must be a valid UUID' })
   caseId?: string;

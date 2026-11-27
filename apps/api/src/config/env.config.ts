@@ -1,32 +1,50 @@
-import { z } from 'zod';
+const ALLOWED_ENVS = ['development', 'staging', 'production', 'test'] as const;
 
-export const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().default(4000),
-  API_PREFIX: z.string().default('/api/v1'),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  DIRECT_URL: z.string().optional(),
-  JWT_SECRET: z
-    .string()
-    .min(8, 'JWT_SECRET must be at least 8 characters')
-    .default('lexmate_default_secret_dev'),
-  JWT_EXPIRES_IN: z.string().default('7d'),
-  JWT_REFRESH_SECRET: z
-    .string()
-    .min(8, 'JWT_REFRESH_SECRET must be at least 8 characters')
-    .default('lexmate_default_refresh_secret_dev_2026'),
-  JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
-});
-
-export type EnvConfig = z.infer<typeof EnvSchema>;
+export interface EnvConfig {
+  NODE_ENV: (typeof ALLOWED_ENVS)[number];
+  PORT: number;
+  API_PREFIX: string;
+  DATABASE_URL: string;
+  DIRECT_URL?: string;
+  JWT_SECRET: string;
+  JWT_EXPIRES_IN: string;
+  JWT_REFRESH_SECRET: string;
+  JWT_REFRESH_EXPIRES_IN: string;
+}
 
 export function validateEnv(config: Record<string, unknown>): EnvConfig {
-  const result = EnvSchema.safeParse(config);
-  if (!result.success) {
-    const errorDetails = result.error.errors
-      .map((e) => `${e.path.join('.')}: ${e.message}`)
-      .join(', ');
-    throw new Error(`Environment validation failed: ${errorDetails}`);
+  const nodeEnv = String(config.NODE_ENV ?? 'development');
+  if (!ALLOWED_ENVS.includes(nodeEnv as EnvConfig['NODE_ENV'])) {
+    throw new Error(`Environment validation failed: NODE_ENV must be one of ${ALLOWED_ENVS.join(', ')}`);
   }
-  return result.data;
+
+  const databaseUrl = typeof config.DATABASE_URL === 'string' ? config.DATABASE_URL.trim() : '';
+  if (!databaseUrl) {
+    throw new Error('Environment validation failed: DATABASE_URL is required');
+  }
+
+  const port = Number(config.PORT ?? 4000);
+  if (!Number.isFinite(port) || port <= 0) {
+    throw new Error('Environment validation failed: PORT must be a positive number');
+  }
+
+  const jwtSecret = String(config.JWT_SECRET ?? 'lexmate_default_secret_dev');
+  const jwtRefreshSecret = String(
+    config.JWT_REFRESH_SECRET ?? 'lexmate_default_refresh_secret_dev_2026',
+  );
+  if (jwtSecret.length < 8 || jwtRefreshSecret.length < 8) {
+    throw new Error('Environment validation failed: JWT secrets must be at least 8 characters');
+  }
+
+  return {
+    NODE_ENV: nodeEnv as EnvConfig['NODE_ENV'],
+    PORT: port,
+    API_PREFIX: String(config.API_PREFIX ?? '/api/v1'),
+    DATABASE_URL: databaseUrl,
+    DIRECT_URL: typeof config.DIRECT_URL === 'string' ? config.DIRECT_URL : undefined,
+    JWT_SECRET: jwtSecret,
+    JWT_EXPIRES_IN: String(config.JWT_EXPIRES_IN ?? '7d'),
+    JWT_REFRESH_SECRET: jwtRefreshSecret,
+    JWT_REFRESH_EXPIRES_IN: String(config.JWT_REFRESH_EXPIRES_IN ?? '30d'),
+  };
 }

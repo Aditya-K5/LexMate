@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { localDb } from '../lib/local-storage';
 import { hydrateDocumentItem, toStoredDocument } from '../lib/local-hydrator';
 import { syncEngine } from '../lib/sync-engine';
-import { apiClient, buildApiUrl, Paginated } from '../lib/api-client';
+import { apiClient, buildApiUrl, Paginated, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
 
 export interface DocumentItem {
@@ -140,19 +140,7 @@ export const documentsService = {
       );
     }
 
-    const page = params.page ?? 1;
-    const limit = params.limit ?? 50;
-    const paginated = list.slice((page - 1) * limit, page * limit);
-
-    return {
-      data: paginated,
-      meta: {
-        total: list.length,
-        page,
-        limit,
-        totalPages: Math.ceil(list.length / limit) || 1,
-      },
-    };
+    return paginateItems(list, params.page, params.limit);
   },
 
   get: async (documentId: string): Promise<DocumentItem> => {

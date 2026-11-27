@@ -1,25 +1,8 @@
-import { Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { TaskPriority, TaskStatus } from '@prisma/client';
+import { SearchPaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
-export class QueryTasksDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number = 20;
-
-  @IsOptional()
-  @IsString()
-  search?: string;
-
+export class QueryTasksDto extends SearchPaginationQueryDto {
   @IsOptional()
   @IsEnum(TaskStatus, {
     message: 'Status must be PENDING, IN_PROGRESS, COMPLETED, or CANCELLED',

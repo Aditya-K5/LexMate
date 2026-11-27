@@ -1,6 +1,6 @@
-import { Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { CaseStatus } from '@prisma/client';
+import { SearchPaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 export const CASE_SORT_FIELDS = [
   'createdAt',
@@ -12,24 +12,7 @@ export const CASE_SORT_FIELDS = [
 
 export type CaseSortField = (typeof CASE_SORT_FIELDS)[number];
 
-export class QueryCasesDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number = 20;
-
-  @IsOptional()
-  @IsString()
-  search?: string;
-
+export class QueryCasesDto extends SearchPaginationQueryDto {
   @IsOptional()
   @IsEnum(CaseStatus, {
     message: 'Status must be ACTIVE, PENDING, DISPOSED, APPEALED, or ARCHIVED',
