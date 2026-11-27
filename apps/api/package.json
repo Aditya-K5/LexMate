@@ -15,6 +15,7 @@
     "test:auth": "nest build && tsx test/auth-and-authz.spec.ts",
     "test:cases": "nest build && tsx test/cases.http-spec.ts",
     "test:http": "nest build && tsx test/auth.http-spec.ts",
+    "test:modules": "nest build && tsx test/modules-10-15.spec.ts",
     "clean": "rimraf dist"
   },
   "dependencies": {

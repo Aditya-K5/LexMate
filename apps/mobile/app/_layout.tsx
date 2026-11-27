@@ -24,6 +24,7 @@ export default function RootLayout() {
           <Stack.Screen name="documents" options={{ headerShown: false }} />
           <Stack.Screen name="tasks" options={{ headerShown: false }} />
           <Stack.Screen name="payments" options={{ headerShown: false }} />
+          <Stack.Screen name="notifications" options={{ headerShown: false }} />
           <Stack.Screen name="ai" options={{ headerShown: false }} />
         </Stack>
       </QueryClientProvider>

@@ -1,23 +1,30 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
 
 interface StatCardProps {
   value: string | number;
   label: string;
   color?: string;
+  onPress?: () => void;
 }
 
 export const StatCard: React.FC<StatCardProps> = ({
   value,
   label,
   color = COLORS.primary,
+  onPress,
 }) => {
   return (
-    <View style={styles.card}>
+    <TouchableOpacity
+      style={styles.card}
+      onPress={onPress}
+      activeOpacity={onPress ? 0.7 : 1}
+      disabled={!onPress}
+    >
       <Text style={[styles.value, { color }]}>{value}</Text>
       <Text style={styles.label}>{label}</Text>
-    </View>
+    </TouchableOpacity>
   );
 };
 

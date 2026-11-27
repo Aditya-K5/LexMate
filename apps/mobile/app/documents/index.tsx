@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,139 +7,220 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { FilterPills } from '../../src/components/ui/FilterPills';
 import { DocumentCard } from '../../src/components/ui/DocumentCard';
 import { SearchBar } from '../../src/components/ui/SearchBar';
-import { apiClient } from '../../src/lib/api-client';
-
-interface DocItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  type: string;
-  category: string;
-}
-
-const INITIAL_DOCS: DocItem[] = [
-  {
-    id: '1',
-    title: 'Petition.pdf',
-    subtitle: 'Sharma vs Singh • 14 Aug 2025',
-    type: 'PDF',
-    category: 'Case Files',
-  },
-  {
-    id: '2',
-    title: 'Evidence_1.pdf',
-    subtitle: 'Sharma vs Singh • 02 Sep 2025',
-    type: 'PDF',
-    category: 'Case Files',
-  },
-  {
-    id: '3',
-    title: 'Court Order.pdf',
-    subtitle: 'Sharma vs Singh • 18 Sep 2025',
-    type: 'PDF',
-    category: 'Case Files',
-  },
-  {
-    id: '4',
-    title: 'Agreement.pdf',
-    subtitle: 'ABC Ltd vs XYZ • 10 Jan 2025',
-    type: 'DOC',
-    category: 'Case Files',
-  },
-  {
-    id: '5',
-    title: 'Id_Proofs.zip',
-    subtitle: 'Client Documents • 21 May 2025',
-    type: 'ZIP',
-    category: 'Client Docs',
-  },
-  {
-    id: '6',
-    title: 'Draft_Arguments.docx',
-    subtitle: 'Templates • 15 Apr 2025',
-    type: 'DOC',
-    category: 'Templates',
-  },
-];
+import { AppButton } from '../../src/components/ui/AppButton';
+import {
+  DOCUMENT_CATEGORIES,
+  DocumentItem,
+  documentsService,
+  formatFileSize,
+  getDocumentTypeBadge,
+} from '../../src/services/documents.service';
+import { formatCaseDate } from '../../src/services/cases.service';
 
 export default function DocumentsScreen() {
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const router = useRouter();
+  const { caseId, clientId } = useLocalSearchParams<{ caseId?: string; clientId?: string }>();
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [docs, setDocs] = useState<DocItem[]>(INITIAL_DOCS);
-  const [refreshing, setRefreshing] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [docs, setDocs] = useState<DocumentItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchDocuments = async () => {
-    try {
-      const res = await apiClient.get<DocItem[]>('/documents');
-      if (Array.isArray(res) && res.length > 0) {
-        setDocs(res);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadDocuments = useCallback(
+    async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (mode === 'initial') setIsLoading(true);
+      setError(null);
+
+      try {
+        const res = await documentsService.list({
+          search: debouncedSearch || undefined,
+          category: selectedCategory === 'All' ? undefined : selectedCategory,
+          caseId,
+          clientId,
+          limit: 50,
+        });
+        setDocs(res.data ?? []);
+      } catch (err) {
+        setDocs([]);
+        setError(err instanceof Error ? err.message : 'Unable to load documents');
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
       }
-    } catch {
-      // Keeps Figma design documents
+    },
+    [debouncedSearch, selectedCategory, caseId, clientId],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadDocuments();
+    }, [loadDocuments]),
+  );
+
+  const handleDownloadAndShare = async (doc: DocumentItem) => {
+    try {
+      const detail = await documentsService.get(doc.id);
+      if (!detail.downloadToken) {
+        Alert.alert('Download Unavailable', 'Could not generate a download link.');
+        return;
+      }
+
+      const url = documentsService.getDownloadUrl(doc.id, detail.downloadToken);
+      const targetUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}${doc.fileName}`;
+      const result = await FileSystem.downloadAsync(url, targetUri);
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(result.uri, { mimeType: doc.mimeType });
+      } else {
+        Alert.alert('Downloaded', `Saved to ${result.uri}`);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Download Failed',
+        err instanceof Error ? err.message : 'Unable to download document',
+      );
     }
   };
 
-  useEffect(() => {
-    fetchDocuments();
-  }, []);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchDocuments();
-    setRefreshing(false);
+  const handleDelete = (doc: DocumentItem) => {
+    Alert.alert('Delete Document', `Delete "${doc.fileName}" permanently?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await documentsService.remove(doc.id);
+            setDocs((prev) => prev.filter((item) => item.id !== doc.id));
+          } catch (err) {
+            Alert.alert('Delete Failed', err instanceof Error ? err.message : 'Unable to delete');
+          }
+        },
+      },
+    ]);
   };
 
-  const filteredDocs = useMemo(() => {
-    return docs.filter((doc) => {
-      const matchesSearch =
-        doc.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        doc.subtitle.toLowerCase().includes(searchQuery.toLowerCase());
-
-      if (!matchesSearch) return false;
-
-      if (selectedCategory === 'All') return true;
-      return doc.category === selectedCategory;
-    });
-  }, [docs, searchQuery, selectedCategory]);
-
-  const handleDocOptions = (doc: DocItem) => {
-    Alert.alert(doc.title, 'Choose an action', [
-      { text: 'View Document' },
-      { text: 'Share File' },
-      { text: 'Download' },
-      { text: 'Delete', style: 'destructive' },
+  const handleDocOptions = (doc: DocumentItem) => {
+    Alert.alert(doc.fileName, `${formatFileSize(doc.fileSize)} • ${doc.category ?? 'Document'}`, [
+      { text: 'Open / Share File', onPress: () => void handleDownloadAndShare(doc) },
+      ...(doc.caseId
+        ? [{ text: 'View Linked Case', onPress: () => router.push(`/cases/${doc.caseId}`) }]
+        : []),
+      ...(doc.clientId
+        ? [{ text: 'View Linked Client', onPress: () => router.push(`/clients/${doc.clientId}`) }]
+        : []),
+      { text: 'Delete', style: 'destructive', onPress: () => handleDelete(doc) },
       { text: 'Cancel', style: 'cancel' },
     ]);
+  };
+
+  const renderBody = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.stateContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.stateText}>Loading documents…</Text>
+        </View>
+      );
+    }
+
+    if (error) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Text style={styles.stateTitle}>Could not load documents</Text>
+          <Text style={styles.stateText}>{error}</Text>
+          <AppButton
+            title="Retry"
+            onPress={() => void loadDocuments()}
+            variant="secondary"
+            style={styles.retryBtn}
+          />
+        </View>
+      );
+    }
+
+    if (docs.length === 0) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="folder-open-outline" size={40} color={COLORS.textMuted} />
+          <Text style={styles.stateTitle}>No documents found</Text>
+          <Text style={styles.stateText}>
+            Upload PDFs, court orders, client ID proofs, or legal drafts.
+          </Text>
+          <AppButton
+            title="Upload Document"
+            onPress={() => router.push('/documents/new')}
+            style={styles.retryBtn}
+          />
+        </View>
+      );
+    }
+
+    return docs.map((doc) => {
+      const linkLabel = doc.case?.title || doc.client?.name || doc.category || 'Practice File';
+      const subtitle = `${linkLabel} · ${formatFileSize(doc.fileSize)} · ${formatCaseDate(
+        doc.createdAt,
+      )}`;
+      return (
+        <DocumentCard
+          key={doc.id}
+          title={doc.fileName}
+          subtitle={subtitle}
+          type={getDocumentTypeBadge(doc.fileName, doc.mimeType)}
+          onPress={() => handleDocOptions(doc)}
+          onOptionsPress={() => handleDocOptions(doc)}
+        />
+      );
+    });
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Header */}
         <ScreenHeader
           title="Documents"
           centeredTitle
           showBack
           rightAction={
-            <TouchableOpacity
-              onPress={() => setSearchOpen(!searchOpen)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons
-                name={searchOpen ? 'close' : 'search-outline'}
-                size={22}
-                color={COLORS.textPrimary}
-              />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                onPress={() => setSearchOpen(!searchOpen)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons
+                  name={searchOpen ? 'close' : 'search-outline'}
+                  size={22}
+                  color={COLORS.textPrimary}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => router.push('/documents/new')}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="cloud-upload-outline" size={22} color={COLORS.primary} />
+              </TouchableOpacity>
+            </View>
           }
         />
 
@@ -152,61 +233,71 @@ export default function DocumentsScreen() {
           />
         )}
 
-        {/* Filter Pills */}
         <FilterPills
-          options={['All', 'Case Files', 'Client Docs', 'Templates']}
+          options={DOCUMENT_CATEGORIES}
           selected={selectedCategory}
           onSelect={setSelectedCategory}
         />
 
-        {/* Document Items List */}
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                void loadDocuments('refresh');
+              }}
+              tintColor={COLORS.primary}
+            />
           }
         >
-          {filteredDocs.map((item) => (
-            <DocumentCard
-              key={item.id}
-              title={item.title}
-              subtitle={item.subtitle}
-              type={item.type}
-              onPress={() => handleDocOptions(item)}
-              onOptionsPress={() => handleDocOptions(item)}
-            />
-          ))}
-
-          {filteredDocs.length === 0 && (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No documents in this category</Text>
-            </View>
-          )}
+          {renderBody()}
         </ScrollView>
+
+        <TouchableOpacity
+          style={styles.fab}
+          onPress={() => router.push('/documents/new')}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="add" size={26} color={COLORS.textInverse} />
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, paddingHorizontal: SPACING.lg },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  listContent: { paddingTop: SPACING.xs, paddingBottom: 88, flexGrow: 1 },
+  stateContainer: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.xxxl * 2,
+    gap: SPACING.sm,
   },
-  container: {
-    flex: 1,
+  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
     paddingHorizontal: SPACING.lg,
   },
-  listContent: {
-    paddingBottom: SPACING.xxl,
-  },
-  emptyContainer: {
-    paddingVertical: SPACING.xxxl,
+  retryBtn: { marginTop: SPACING.sm, minWidth: 150 },
+  fab: {
+    position: 'absolute',
+    right: SPACING.lg,
+    bottom: SPACING.xl,
+    width: 54,
+    height: 54,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
+    justifyContent: 'center',
+    elevation: 4,
   },
 });

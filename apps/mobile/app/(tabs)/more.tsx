@@ -130,6 +130,12 @@ export default function MoreScreen() {
             subtitle="Retainers, fee summaries & invoices"
             onPress={() => router.push('/payments')}
           />
+          <MenuItem
+            icon={<Ionicons name="notifications-outline" size={20} color={COLORS.red} />}
+            title="Notifications"
+            subtitle="Hearing alerts, deadlines & payment reminders"
+            onPress={() => router.push('/notifications')}
+          />
         </View>
 
         {/* System & Connection Section */}

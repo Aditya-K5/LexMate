@@ -116,12 +116,12 @@ Next implementation sequence:
 7. [COMPLETED] Implement the mobile design system from Figma (tokens, UI components, 8 core screens, and authentication).
 8. [COMPLETED] Implement navigation and app shell (bottom tabs, deep linking, query-string@7.1.3 fix for expo-router).
 9. [COMPLETED] Implement Cases module (backend API & full data sync). — Phase 6
-10. Implement Clients module (backend API & full data sync).
-11. Implement Hearings/Calendar (backend API & full data sync).
-12. Implement Documents.
-13. Implement Tasks.
-14. Implement Payments.
-15. Implement Notifications.
+10. [COMPLETED] Implement Clients module (backend API & full data sync). — Phase 7
+11. [COMPLETED] Implement Hearings/Calendar (backend API & full data sync). — Phase 7
+12. [COMPLETED] Implement Documents (storage, signed URLs, upload/download & linking). — Phase 7
+13. [COMPLETED] Implement Tasks (backend API, assignment, priorities & mobile screens). — Phase 7
+14. [COMPLETED] Implement Payments (invoices, payment recording, summaries & mobile screens). — Phase 7
+15. [COMPLETED] Implement Notifications (alerts model, reminder sync & mobile center). — Phase 7
 16. Implement initial AI workflows.
 
 ## 5. Important Decisions

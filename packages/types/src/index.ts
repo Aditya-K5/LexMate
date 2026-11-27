@@ -74,6 +74,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.TASK_UPDATE,
     Permission.PAYMENT_CREATE,
     Permission.PAYMENT_READ,
+    Permission.PAYMENT_UPDATE,
   ],
   ASSOCIATE: [
     Permission.ORG_READ,
@@ -254,6 +255,28 @@ export interface TimelineEvent {
   description?: string;
   date: Date;
   type: 'HEARING' | 'FILING' | 'ORDER' | 'MEETING' | 'NOTE';
+  createdAt: Date;
+}
+
+export type NotificationType =
+  | 'HEARING_REMINDER'
+  | 'TASK_DUE'
+  | 'PAYMENT_DUE'
+  | 'CASE_ACTIVITY'
+  | 'SYSTEM';
+
+export interface Notification {
+  id: string;
+  organizationId: string;
+  userId?: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  entityType?: string;
+  entityId?: string;
+  isRead: boolean;
+  readAt?: Date;
+  scheduledFor?: Date;
   createdAt: Date;
 }
 

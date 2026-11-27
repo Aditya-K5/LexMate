@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -6,170 +6,260 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { DatePickerStrip, DayItem } from '../../src/components/ui/DatePickerStrip';
 import { ScheduleCard } from '../../src/components/ui/ScheduleCard';
-import { StatusVariant } from '../../src/components/ui/StatusBadge';
-import { apiClient } from '../../src/lib/api-client';
+import { AppButton } from '../../src/components/ui/AppButton';
+import {
+  formatHearingTime,
+  HearingItem,
+  hearingsService,
+  HEARING_STATUS_LABELS,
+  hearingStatusVariant,
+} from '../../src/services/hearings.service';
+import type { TaskItem } from '../../src/services/tasks.service';
 
-interface CalendarEvent {
-  id: string;
-  time: string;
-  title: string;
-  subtitle: string;
-  badgeLabel: string;
-  badgeVariant: StatusVariant;
-  accentColor: string;
-  caseId?: string;
-}
+const buildWeekDays = (anchorIso: string): DayItem[] => {
+  const anchor = new Date(`${anchorIso}T00:00:00Z`);
+  const day = anchor.getUTCDay(); // 0=Sun..6=Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(anchor);
+  monday.setUTCDate(anchor.getUTCDate() + diffToMonday);
 
-const WEEK_DAYS: DayItem[] = [
-  { dayName: 'Mon', dayNumber: 22, dateString: '2025-09-22' },
-  { dayName: 'Tue', dayNumber: 23, dateString: '2025-09-23' },
-  { dayName: 'Wed', dayNumber: 24, dateString: '2025-09-24' },
-  { dayName: 'Thu', dayNumber: 25, dateString: '2025-09-25' },
-  { dayName: 'Fri', dayNumber: 26, dateString: '2025-09-26' },
-  { dayName: 'Sat', dayNumber: 27, dateString: '2025-09-27' },
-];
+  return Array.from({ length: 6 }, (_, index) => {
+    const d = new Date(monday);
+    d.setUTCDate(monday.getUTCDate() + index);
+    return {
+      dayName: d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+      dayNumber: d.getUTCDate(),
+      dateString: d.toISOString().slice(0, 10),
+    };
+  });
+};
 
-const INITIAL_EVENTS: CalendarEvent[] = [
-  {
-    id: '1',
-    time: '10:30 AM',
-    title: 'Sharma vs Singh',
-    subtitle: 'District Court • Court Room 4',
-    badgeLabel: 'HEARING',
-    badgeVariant: 'HEARING',
-    accentColor: COLORS.blue,
-    caseId: '1',
-  },
-  {
-    id: '2',
-    time: '12:30 PM',
-    title: 'Client Meeting',
-    subtitle: 'Video Call',
-    badgeLabel: 'MEETING',
-    badgeVariant: 'MEETING',
-    accentColor: COLORS.green,
-  },
-  {
-    id: '3',
-    time: '02:30 PM',
-    title: 'ABC Ltd vs XYZ',
-    subtitle: 'High Court • Court Room 12',
-    badgeLabel: 'HEARING',
-    badgeVariant: 'HEARING',
-    accentColor: COLORS.blue,
-    caseId: '2',
-  },
-  {
-    id: '4',
-    time: '04:30 PM',
-    title: 'File Affidavit',
-    subtitle: 'Deadline',
-    badgeLabel: 'DEADLINE',
-    badgeVariant: 'DEADLINE',
-    accentColor: COLORS.red,
-  },
-];
+const shiftDate = (isoDate: string, days: number): string => {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
 
 export default function CalendarScreen() {
   const router = useRouter();
-  const [selectedDate, setSelectedDate] = useState('2025-09-24');
-  const [events, setEvents] = useState<CalendarEvent[]>(INITIAL_EVENTS);
-  const [refreshing, setRefreshing] = useState(false);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [hearings, setHearings] = useState<HearingItem[]>([]);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchHearings = async () => {
-    try {
-      const res = await apiClient.get<CalendarEvent[]>('/hearings');
-      if (Array.isArray(res) && res.length > 0) {
-        setEvents(res);
+  const weekDays = useMemo(() => buildWeekDays(selectedDate), [selectedDate]);
+  const weekStart = weekDays[0]?.dateString ?? selectedDate;
+  const weekEnd = weekDays[weekDays.length - 1]?.dateString ?? selectedDate;
+
+  const loadCalendar = useCallback(
+    async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (mode === 'initial') setIsLoading(true);
+      setError(null);
+
+      try {
+        const feed = await hearingsService.calendar({
+          fromDate: `${weekStart}T00:00:00.000Z`,
+          toDate: `${weekEnd}T23:59:59.999Z`,
+        });
+        setHearings(feed.hearings ?? []);
+        setTasks(feed.tasks ?? []);
+      } catch (err) {
+        setHearings([]);
+        setTasks([]);
+        setError(err instanceof Error ? err.message : 'Unable to load calendar events');
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
       }
-    } catch {
-      // Keeps Figma design showcase items
-    }
-  };
+    },
+    [weekStart, weekEnd],
+  );
 
-  useEffect(() => {
-    fetchHearings();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void loadCalendar();
+    }, [loadCalendar]),
+  );
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchHearings();
-    setRefreshing(false);
-  };
+  const selectedHearings = useMemo(
+    () => hearings.filter((h) => h.date.slice(0, 10) === selectedDate),
+    [hearings, selectedDate],
+  );
+
+  const selectedTasks = useMemo(
+    () => tasks.filter((t) => t.dueDate && t.dueDate.slice(0, 10) === selectedDate),
+    [tasks, selectedDate],
+  );
+
+  const selectedHeading = useMemo(() => {
+    const d = new Date(`${selectedDate}T00:00:00Z`);
+    const label = d.toLocaleDateString('en-IN', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+    return selectedDate === todayIso ? `Today · ${label}` : label;
+  }, [selectedDate, todayIso]);
 
   const handleAddEvent = () => {
-    Alert.alert('New Event', 'Add a hearing, client meeting, or filing deadline.', [
-      { text: 'Add Hearing' },
-      { text: 'Add Meeting' },
-      { text: 'Add Deadline' },
+    Alert.alert('Add Calendar Item', 'Schedule a court hearing or create a filing deadline.', [
+      { text: 'Schedule Hearing', onPress: () => router.push(`/calendar/new?date=${selectedDate}`) },
+      { text: 'Add Task / Deadline', onPress: () => router.push(`/tasks/new?dueDate=${selectedDate}`) },
       { text: 'Cancel', style: 'cancel' },
     ]);
+  };
+
+  const renderBody = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.stateContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.stateText}>Loading schedule…</Text>
+        </View>
+      );
+    }
+
+    if (error) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Text style={styles.stateTitle}>Could not load calendar</Text>
+          <Text style={styles.stateText}>{error}</Text>
+          <AppButton
+            title="Retry"
+            onPress={() => void loadCalendar()}
+            variant="secondary"
+            style={styles.retryBtn}
+          />
+        </View>
+      );
+    }
+
+    if (selectedHearings.length === 0 && selectedTasks.length === 0) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="calendar-outline" size={40} color={COLORS.textMuted} />
+          <Text style={styles.stateTitle}>No events on this date</Text>
+          <Text style={styles.stateText}>
+            Schedule a hearing or deadline to keep your practice calendar up to date.
+          </Text>
+          <AppButton
+            title="Schedule Hearing"
+            onPress={() => router.push(`/calendar/new?date=${selectedDate}`)}
+            style={styles.retryBtn}
+          />
+        </View>
+      );
+    }
+
+    return (
+      <>
+        {selectedHearings.map((hearing) => {
+          const accentColor =
+            hearing.status === 'COMPLETED'
+              ? COLORS.green
+              : hearing.status === 'ADJOURNED'
+                ? COLORS.amber
+                : COLORS.blue;
+
+          return (
+            <ScheduleCard
+              key={hearing.id}
+              title={hearing.title}
+              subtitle={`${formatHearingTime(hearing.date)} · ${hearing.case.title} · ${hearing.court}${
+                hearing.courtroom ? `, ${hearing.courtroom}` : ''
+              }`}
+              badgeLabel={HEARING_STATUS_LABELS[hearing.status]}
+              badgeVariant={hearingStatusVariant(hearing.status)}
+              accentColor={accentColor}
+              onPress={() => router.push(`/calendar/${hearing.id}`)}
+            />
+          );
+        })}
+
+        {selectedTasks.map((task) => (
+          <ScheduleCard
+            key={task.id}
+            title={task.title}
+            subtitle={`Task Deadline${task.case ? ` · ${task.case.title}` : ''} · ${task.priority}`}
+            badgeLabel="DEADLINE"
+            badgeVariant="DEADLINE"
+            accentColor={COLORS.red}
+            onPress={() => router.push(`/tasks/edit?id=${task.id}`)}
+          />
+        ))}
+      </>
+    );
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>Calendar</Text>
-          <TouchableOpacity
-            style={styles.addButton}
-            onPress={handleAddEvent}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="add" size={22} color={COLORS.textInverse} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={() => setSelectedDate(shiftDate(selectedDate, -7))}
+            >
+              <Ionicons name="chevron-back" size={18} color={COLORS.textPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={() => setSelectedDate(shiftDate(selectedDate, 7))}
+            >
+              <Ionicons name="chevron-forward" size={18} color={COLORS.textPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.addButton} onPress={handleAddEvent} activeOpacity={0.8}>
+              <Ionicons name="add" size={22} color={COLORS.textInverse} />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Date Strip */}
         <DatePickerStrip
-          days={WEEK_DAYS}
+          days={weekDays}
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
         />
 
-        {/* Selected Date Header */}
         <View style={styles.dateHeader}>
-          <Text style={styles.dateHeaderText}>Today, 24 September 2025</Text>
+          <Text style={styles.dateHeaderText}>{selectedHeading}</Text>
+          {selectedDate !== todayIso && (
+            <TouchableOpacity onPress={() => setSelectedDate(todayIso)}>
+              <Text style={styles.todayLink}>Today</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
-        {/* Timeline Events List */}
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.timelineContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                void loadCalendar('refresh');
+              }}
+              tintColor={COLORS.primary}
+            />
           }
         >
-          {events.map((evt) => (
-            <View key={evt.id} style={styles.timelineRow}>
-              <View style={styles.timeColumn}>
-                <Text style={styles.timeText}>{evt.time}</Text>
-              </View>
-              <View style={styles.cardColumn}>
-                <ScheduleCard
-                  title={evt.title}
-                  subtitle={evt.subtitle}
-                  badgeLabel={evt.badgeLabel}
-                  badgeVariant={evt.badgeVariant}
-                  accentColor={evt.accentColor}
-                  onPress={() => {
-                    if (evt.caseId) {
-                      router.push(`/cases/${evt.caseId}`);
-                    }
-                  }}
-                />
-              </View>
-            </View>
-          ))}
+          {renderBody()}
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -177,24 +267,25 @@ export default function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-    paddingHorizontal: SPACING.lg,
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, paddingHorizontal: SPACING.lg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: SPACING.sm,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
+  title: { fontSize: 24, fontWeight: '800', color: COLORS.textPrimary },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addButton: {
     width: 38,
@@ -203,34 +294,31 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: SPACING.xs,
   },
   dateHeader: {
-    marginTop: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  dateHeaderText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  timelineContent: {
-    paddingBottom: SPACING.xxl,
-  },
-  timelineRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: SPACING.xs,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACING.xs,
+    marginBottom: SPACING.sm,
   },
-  timeColumn: {
-    width: 68,
-    paddingTop: SPACING.md,
-  },
-  timeText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: COLORS.textSecondary,
-  },
-  cardColumn: {
+  dateHeaderText: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
+  todayLink: { fontSize: 13, fontWeight: '700', color: COLORS.blue },
+  timelineContent: { paddingBottom: SPACING.xxl, flexGrow: 1 },
+  stateContainer: {
     flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.xxxl * 2,
+    gap: SPACING.sm,
   },
+  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: SPACING.lg,
+  },
+  retryBtn: { marginTop: SPACING.sm, minWidth: 150 },
 });

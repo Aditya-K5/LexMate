@@ -53,9 +53,10 @@ interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
 }
 
-async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { params, headers, ...customConfig } = options;
-
+export function buildApiUrl(
+  endpoint: string,
+  params?: Record<string, string | number | boolean | undefined>,
+): string {
   let url = `${ENV.apiUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
   if (params) {
@@ -71,11 +72,19 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     }
   }
 
-  const token = await SecureStorage.getItem(TOKEN_KEY);
+  return url;
+}
 
-  const defaultHeaders: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  const { params, headers, body, ...customConfig } = options;
+
+  const url = buildApiUrl(endpoint, params);
+  const token = await SecureStorage.getItem(TOKEN_KEY);
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+
+  const defaultHeaders: Record<string, string> = isFormData
+    ? {}
+    : { 'Content-Type': 'application/json' };
 
   if (token) {
     defaultHeaders['Authorization'] = `Bearer ${token}`;
@@ -83,6 +92,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
 
   const response = await fetch(url, {
     ...customConfig,
+    body,
     headers: {
       ...defaultHeaders,
       ...headers,
@@ -119,6 +129,13 @@ export const apiClient = {
     request<T>(endpoint, {
       method: 'POST',
       body: body ? JSON.stringify(body) : undefined,
+      ...options,
+    }),
+
+  postForm: <T>(endpoint: string, formData: FormData, options?: RequestOptions) =>
+    request<T>(endpoint, {
+      method: 'POST',
+      body: formData,
       ...options,
     }),
 

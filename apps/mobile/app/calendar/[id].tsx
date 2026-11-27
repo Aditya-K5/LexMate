@@ -1,12 +1,288 @@
-import { View, Text } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  RefreshControl,
+} from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
+import { StatusBadge } from '../../src/components/ui/StatusBadge';
+import { AppButton } from '../../src/components/ui/AppButton';
+import {
+  formatHearingDate,
+  formatHearingTime,
+  HearingItem,
+  hearingsService,
+  HearingStatus,
+  HEARING_STATUS_LABELS,
+  hearingStatusVariant,
+} from '../../src/services/hearings.service';
 
 export default function HearingDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const [hearing, setHearing] = useState<HearingItem | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadHearing = useCallback(
+    async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (!id) {
+        setError('No hearing selected');
+        setIsLoading(false);
+        return;
+      }
+      if (mode === 'initial') setIsLoading(true);
+      setError(null);
+      try {
+        const res = await hearingsService.get(id);
+        setHearing(res);
+      } catch (err) {
+        setHearing(null);
+        setError(err instanceof Error ? err.message : 'Unable to load hearing');
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [id],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadHearing();
+    }, [loadHearing]),
+  );
+
+  const updateStatus = async (status: HearingStatus) => {
+    if (!hearing) return;
+    try {
+      const updated = await hearingsService.update(hearing.id, { status });
+      setHearing(updated);
+    } catch (err) {
+      Alert.alert('Update Failed', err instanceof Error ? err.message : 'Unable to update status');
+    }
+  };
+
+  const confirmDelete = () => {
+    if (!hearing) return;
+    Alert.alert('Delete Hearing', 'Remove this hearing from your calendar?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await hearingsService.remove(hearing.id);
+            router.back();
+          } catch (err) {
+            Alert.alert('Delete Failed', err instanceof Error ? err.message : 'Unable to delete');
+          }
+        },
+      },
+    ]);
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.container}>
+          <ScreenHeader title="Hearing Details" centeredTitle showBack />
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+            <Text style={styles.stateText}>Loading hearing…</Text>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !hearing) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.container}>
+          <ScreenHeader title="Hearing Details" centeredTitle showBack />
+          <View style={styles.center}>
+            <Ionicons name="alert-circle" size={38} color={COLORS.red} />
+            <Text style={styles.stateTitle}>Could not load hearing</Text>
+            <Text style={styles.stateText}>{error ?? 'Hearing not found'}</Text>
+            <AppButton
+              title="Retry"
+              onPress={() => void loadHearing()}
+              variant="secondary"
+              style={styles.retryBtn}
+            />
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Text>Hearing Details Shell for ID: {id}</Text>
-    </View>
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.container}>
+        <ScreenHeader
+          title="Hearing Details"
+          centeredTitle
+          showBack
+          rightAction={
+            <TouchableOpacity onPress={() => router.push(`/calendar/edit?id=${hearing.id}`)}>
+              <Ionicons name="create-outline" size={22} color={COLORS.textPrimary} />
+            </TouchableOpacity>
+          }
+        />
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                void loadHearing('refresh');
+              }}
+              tintColor={COLORS.primary}
+            />
+          }
+        >
+          <View style={styles.heroCard}>
+            <View style={styles.heroTop}>
+              <Text style={styles.heroTitle}>{hearing.title}</Text>
+              <StatusBadge
+                label={HEARING_STATUS_LABELS[hearing.status]}
+                variant={hearingStatusVariant(hearing.status)}
+              />
+            </View>
+            <Text style={styles.heroDate}>
+              {formatHearingDate(hearing.date)} · {formatHearingTime(hearing.date)}
+            </Text>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel}>Court & Bench</Text>
+            <Text style={styles.detailRow}>Court: {hearing.court}</Text>
+            {hearing.courtroom ? <Text style={styles.detailRow}>Courtroom: {hearing.courtroom}</Text> : null}
+            {hearing.judge ? <Text style={styles.detailRow}>Judge: {hearing.judge}</Text> : null}
+          </View>
+
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => router.push(`/cases/${hearing.caseId}`)}
+            activeOpacity={0.7}
+          >
+            <View style={styles.caseLinkRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionLabel}>Linked Case</Text>
+                <Text style={styles.caseTitle}>{hearing.case.title}</Text>
+                <Text style={styles.detailRow}>
+                  Case No: {hearing.case.caseNumber} · {hearing.case.caseType}
+                </Text>
+                {hearing.case.client ? (
+                  <Text style={styles.detailRow}>Client: {hearing.case.client.name}</Text>
+                ) : null}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+            </View>
+          </TouchableOpacity>
+
+          {(hearing.purpose || hearing.outcome || hearing.nextHearingDate) && (
+            <View style={styles.card}>
+              <Text style={styles.sectionLabel}>Notes & Outcome</Text>
+              {hearing.purpose ? <Text style={styles.detailRow}>Purpose: {hearing.purpose}</Text> : null}
+              {hearing.outcome ? <Text style={styles.detailRow}>Outcome: {hearing.outcome}</Text> : null}
+              {hearing.nextHearingDate ? (
+                <Text style={styles.detailRow}>
+                  Next Date: {formatHearingDate(hearing.nextHearingDate)}
+                </Text>
+              ) : null}
+            </View>
+          )}
+
+          <Text style={[styles.sectionLabel, { marginTop: SPACING.md }]}>Quick Actions</Text>
+          <View style={styles.actionsGrid}>
+            <AppButton
+              title="Mark Completed"
+              variant="secondary"
+              onPress={() => void updateStatus('COMPLETED')}
+              style={styles.gridBtn}
+            />
+            <AppButton
+              title="Adjourn"
+              variant="outline"
+              onPress={() => void updateStatus('ADJOURNED')}
+              style={styles.gridBtn}
+            />
+          </View>
+
+          <AppButton
+            title="Delete Hearing"
+            variant="outline"
+            textStyle={{ color: COLORS.red }}
+            onPress={confirmDelete}
+            style={styles.deleteBtn}
+          />
+        </ScrollView>
+      </View>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, paddingHorizontal: SPACING.lg },
+  scrollContent: { paddingBottom: SPACING.xxxl },
+  heroCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.lg,
+    marginBottom: SPACING.md,
+  },
+  heroTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  heroTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: COLORS.textPrimary },
+  heroDate: { fontSize: 14, fontWeight: '600', color: COLORS.blue },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
+    gap: 4,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: 4,
+  },
+  caseLinkRow: { flexDirection: 'row', alignItems: 'center' },
+  caseTitle: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
+  detailRow: { fontSize: 13, color: COLORS.textSecondary, lineHeight: 19 },
+  actionsGrid: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xs },
+  gridBtn: { flex: 1 },
+  deleteBtn: { marginTop: SPACING.md },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm },
+  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateText: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center' },
+  retryBtn: { marginTop: SPACING.sm, minWidth: 120 },
+});

@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -13,6 +15,7 @@ import {
 import { Permission } from '@lexmate/types';
 import { ClientsService } from './clients.service';
 import { CreateClientDto } from './dto/create-client.dto';
+import { UpdateClientDto } from './dto/update-client.dto';
 import { QueryClientsDto } from './dto/query-clients.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -57,5 +60,25 @@ export class ClientsController {
   ) {
     return this.clientsService.create(organizationId, userId, dto);
   }
-}
 
+  @RequirePermissions(Permission.CLIENT_UPDATE)
+  @Patch(':id')
+  async update(
+    @CurrentTenant() organizationId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+    @Body() dto: UpdateClientDto,
+  ) {
+    return this.clientsService.update(organizationId, userId, id, dto);
+  }
+
+  @RequirePermissions(Permission.CLIENT_DELETE)
+  @Delete(':id')
+  async remove(
+    @CurrentTenant() organizationId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+  ) {
+    return this.clientsService.remove(organizationId, userId, id);
+  }
+}

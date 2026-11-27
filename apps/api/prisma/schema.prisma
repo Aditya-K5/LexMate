@@ -60,6 +60,14 @@ enum TimelineEventType {
   NOTE
 }
 
+enum NotificationType {
+  HEARING_REMINDER
+  TASK_DUE
+  PAYMENT_DUE
+  CASE_ACTIVITY
+  SYSTEM
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -76,6 +84,7 @@ model Organization {
   tasks          Task[]
   payments       Payment[]
   timelineEvents TimelineEvent[]
+  notifications  Notification[]
   auditLogs      AuditLog[]
 
   @@map("organizations")
@@ -96,8 +105,9 @@ model User {
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   sessions       Session[]
-  assignedCases  Case[]       @relation("AssignedLawyer")
-  assignedTasks  Task[]       @relation("AssignedTasks")
+  assignedCases  Case[]         @relation("AssignedLawyer")
+  assignedTasks  Task[]         @relation("AssignedTasks")
+  notifications  Notification[]
   auditLogs      AuditLog[]
 
   @@index([organizationId])
@@ -309,4 +319,27 @@ model AuditLog {
   @@index([organizationId])
   @@index([userId])
   @@map("audit_logs")
+}
+
+model Notification {
+  id             String           @id @default(uuid())
+  organizationId String
+  userId         String?
+  type           NotificationType @default(SYSTEM)
+  title          String
+  body           String
+  entityType     String?
+  entityId       String?
+  isRead         Boolean          @default(false)
+  readAt         DateTime?
+  scheduledFor   DateTime?
+  createdAt      DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([organizationId, isRead])
+  @@map("notifications")
 }

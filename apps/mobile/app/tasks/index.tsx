@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,100 +6,166 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { FilterPills } from '../../src/components/ui/FilterPills';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
-import { apiClient } from '../../src/lib/api-client';
-
-interface TaskItem {
-  id: string;
-  title: string;
-  caseName: string;
-  dueDate: string;
-  priority: 'HIGH' | 'MEDIUM' | 'LOW';
-  completed: boolean;
-}
-
-const INITIAL_TASKS: TaskItem[] = [
-  {
-    id: '1',
-    title: 'File written submission',
-    caseName: 'Sharma vs Singh',
-    dueDate: 'Today, 24 Sep 2025',
-    priority: 'HIGH',
-    completed: false,
-  },
-  {
-    id: '2',
-    title: 'Client affidavit notarization',
-    caseName: 'ABC Ltd vs XYZ',
-    dueDate: 'Tomorrow, 25 Sep 2025',
-    priority: 'HIGH',
-    completed: false,
-  },
-  {
-    id: '3',
-    title: 'Witness cross-examination notes',
-    caseName: 'Patel vs State',
-    dueDate: '28 Sep 2025',
-    priority: 'MEDIUM',
-    completed: false,
-  },
-  {
-    id: '4',
-    title: 'Draft rejoinder notice',
-    caseName: 'Mehta vs Ramesh',
-    dueDate: '15 Oct 2025',
-    priority: 'LOW',
-    completed: true,
-  },
-];
+import { SearchBar } from '../../src/components/ui/SearchBar';
+import { AppButton } from '../../src/components/ui/AppButton';
+import {
+  TASK_FILTERS,
+  TASK_FILTER_STATUS,
+  TaskFilter,
+  TaskItem,
+  taskPriorityVariant,
+  tasksService,
+} from '../../src/services/tasks.service';
+import { formatCaseDate } from '../../src/services/cases.service';
 
 export default function TasksScreen() {
-  const [selectedFilter, setSelectedFilter] = useState('All');
-  const [tasks, setTasks] = useState<TaskItem[]>(INITIAL_TASKS);
-  const [refreshing, setRefreshing] = useState(false);
+  const router = useRouter();
+  const [selectedFilter, setSelectedFilter] = useState<TaskFilter>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchTasks = async () => {
-    try {
-      const res = await apiClient.get<TaskItem[]>('/tasks');
-      if (Array.isArray(res) && res.length > 0) {
-        setTasks(res);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadTasks = useCallback(
+    async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (mode === 'initial') setIsLoading(true);
+      setError(null);
+
+      try {
+        const status =
+          selectedFilter === 'All' ? undefined : TASK_FILTER_STATUS[selectedFilter];
+        const res = await tasksService.list({
+          search: debouncedSearch || undefined,
+          status,
+          limit: 50,
+        });
+        setTasks(res.data ?? []);
+      } catch (err) {
+        setTasks([]);
+        setError(err instanceof Error ? err.message : 'Unable to load tasks');
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
       }
-    } catch {
-      // Retains default tasks
+    },
+    [debouncedSearch, selectedFilter],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadTasks();
+    }, [loadTasks]),
+  );
+
+  const toggleTask = async (task: TaskItem) => {
+    const nextStatus = task.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t)));
+    try {
+      await tasksService.update(task.id, { status: nextStatus });
+    } catch (err) {
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+      Alert.alert('Update Failed', err instanceof Error ? err.message : 'Could not update task');
     }
   };
 
-  useEffect(() => {
-    fetchTasks();
-  }, []);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchTasks();
-    setRefreshing(false);
+  const handleFilterSelect = (option: string) => {
+    if ((TASK_FILTERS as readonly string[]).includes(option)) {
+      setSelectedFilter(option as TaskFilter);
+    }
   };
 
-  const toggleTask = (taskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
-    );
-  };
+  const renderBody = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.stateContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.stateText}>Loading tasks…</Text>
+        </View>
+      );
+    }
 
-  const filteredTasks = useMemo(() => {
-    return tasks.filter((t) => {
-      if (selectedFilter === 'All') return true;
-      if (selectedFilter === 'Pending') return !t.completed;
-      if (selectedFilter === 'Completed') return t.completed;
-      return true;
+    if (error) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Text style={styles.stateTitle}>Could not load tasks</Text>
+          <Text style={styles.stateText}>{error}</Text>
+          <AppButton
+            title="Retry"
+            onPress={() => void loadTasks()}
+            variant="secondary"
+            style={styles.retryBtn}
+          />
+        </View>
+      );
+    }
+
+    if (tasks.length === 0) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="checkbox-outline" size={40} color={COLORS.textMuted} />
+          <Text style={styles.stateTitle}>No tasks found</Text>
+          <Text style={styles.stateText}>
+            Add court filing deadlines, research items, or client follow-ups.
+          </Text>
+          <AppButton
+            title="Create Task"
+            onPress={() => router.push('/tasks/new')}
+            style={styles.retryBtn}
+          />
+        </View>
+      );
+    }
+
+    return tasks.map((t) => {
+      const completed = t.status === 'COMPLETED';
+      return (
+        <View key={t.id} style={styles.taskCard}>
+          <TouchableOpacity
+            onPress={() => void toggleTask(t)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons
+              name={completed ? 'checkmark-circle' : 'ellipse-outline'}
+              size={24}
+              color={completed ? COLORS.green : COLORS.textMuted}
+              style={styles.checkIcon}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.taskInfo}
+            onPress={() => router.push(`/tasks/edit?id=${t.id}`)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.taskTitle, completed && styles.completedTitle]}>{t.title}</Text>
+            <Text style={styles.taskSub}>
+              {t.case?.title ?? 'Practice Task'}
+              {t.dueDate ? ` · Due ${formatCaseDate(t.dueDate)}` : ''}
+              {t.assignedTo ? ` · ${t.assignedTo.name}` : ''}
+            </Text>
+          </TouchableOpacity>
+          <StatusBadge label={t.priority} variant={taskPriorityVariant(t.priority)} />
+        </View>
+      );
     });
-  }, [tasks, selectedFilter]);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -110,7 +176,7 @@ export default function TasksScreen() {
           showBack
           rightAction={
             <TouchableOpacity
-              onPress={() => Alert.alert('Add Task', 'Create new court deadline or task')}
+              onPress={() => router.push('/tasks/new')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
               <Ionicons name="add" size={24} color={COLORS.textPrimary} />
@@ -118,46 +184,34 @@ export default function TasksScreen() {
           }
         />
 
+        <SearchBar
+          placeholder="Search tasks..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onClear={() => setSearchQuery('')}
+        />
+
         <FilterPills
-          options={['All', 'Pending', 'Completed']}
+          options={TASK_FILTERS}
           selected={selectedFilter}
-          onSelect={setSelectedFilter}
+          onSelect={handleFilterSelect}
         />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                void loadTasks('refresh');
+              }}
+              tintColor={COLORS.primary}
+            />
           }
         >
-          {filteredTasks.map((t) => (
-            <TouchableOpacity
-              key={t.id}
-              style={styles.taskCard}
-              onPress={() => toggleTask(t.id)}
-              activeOpacity={0.7}
-            >
-              <Ionicons
-                name={t.completed ? 'checkmark-circle' : 'ellipse-outline'}
-                size={22}
-                color={t.completed ? COLORS.green : COLORS.textMuted}
-                style={styles.checkIcon}
-              />
-              <View style={styles.taskInfo}>
-                <Text style={[styles.taskTitle, t.completed && styles.completedTitle]}>
-                  {t.title}
-                </Text>
-                <Text style={styles.taskMeta}>
-                  {t.caseName} • Due: {t.dueDate}
-                </Text>
-              </View>
-              <StatusBadge
-                label={t.completed ? 'DONE' : t.priority}
-                variant={t.completed ? 'COMPLETED' : t.priority === 'HIGH' ? 'DEADLINE' : 'PENDING'}
-              />
-            </TouchableOpacity>
-          ))}
+          {renderBody()}
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -165,17 +219,9 @@ export default function TasksScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-    paddingHorizontal: SPACING.lg,
-  },
-  listContent: {
-    paddingBottom: SPACING.xxl,
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, paddingHorizontal: SPACING.lg },
+  listContent: { paddingVertical: SPACING.sm, paddingBottom: SPACING.xxl, flexGrow: 1 },
   taskCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -186,25 +232,29 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.sm,
   },
-  checkIcon: {
-    marginRight: SPACING.md,
-  },
-  taskInfo: {
-    flex: 1,
-    marginRight: SPACING.sm,
-  },
+  checkIcon: { marginRight: SPACING.md },
+  taskInfo: { flex: 1, marginRight: SPACING.sm },
   taskTitle: {
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginBottom: 2,
   },
-  completedTitle: {
-    textDecorationLine: 'line-through',
-    color: COLORS.textSecondary,
+  completedTitle: { textDecorationLine: 'line-through', color: COLORS.textMuted },
+  taskSub: { fontSize: 12, color: COLORS.textSecondary },
+  stateContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.xxxl * 2,
+    gap: SPACING.sm,
   },
-  taskMeta: {
-    fontSize: 11,
+  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateText: {
+    fontSize: 13,
     color: COLORS.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: SPACING.lg,
   },
+  retryBtn: { marginTop: SPACING.sm, minWidth: 140 },
 });

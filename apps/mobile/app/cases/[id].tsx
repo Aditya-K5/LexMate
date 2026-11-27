@@ -132,13 +132,33 @@ export default function CaseDetailsScreen() {
   const handleMoreOptions = () => {
     Alert.alert('Case Options', 'Select an action for this case', [
       { text: 'Edit Case', onPress: handleEdit },
-      { text: 'Share Case Summary' },
+      ...(caseData
+        ? [
+            {
+              text: 'Schedule Hearing',
+              onPress: () => router.push(`/calendar/new?caseId=${caseData.id}`),
+            },
+            {
+              text: 'Add Task',
+              onPress: () => router.push(`/tasks/new?caseId=${caseData.id}`),
+            },
+            {
+              text: 'Record Payment',
+              onPress: () =>
+                router.push(`/payments/new?clientId=${caseData.clientId}&caseId=${caseData.id}`),
+            },
+          ]
+        : []),
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
 
   const handleAddDocument = () => {
-    router.push('/documents');
+    if (caseData) {
+      router.push(`/documents/new?caseId=${caseData.id}&clientId=${caseData.clientId}`);
+    } else {
+      router.push('/documents/new');
+    }
   };
 
   const buildTimeline = (record: CaseDetail): TimelineEntry[] => {

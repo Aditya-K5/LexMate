@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
@@ -16,7 +16,23 @@ import { SearchBar } from '../../src/components/ui/SearchBar';
 import { StatCard } from '../../src/components/ui/StatCard';
 import { ScheduleCard } from '../../src/components/ui/ScheduleCard';
 import { useAuthStore } from '../../src/stores/auth.store';
-import { apiClient } from '../../src/lib/api-client';
+import {
+  formatHearingTime,
+  HearingItem,
+  hearingsService,
+  HEARING_STATUS_LABELS,
+  hearingStatusVariant,
+} from '../../src/services/hearings.service';
+import { TaskItem, tasksService } from '../../src/services/tasks.service';
+import { paymentsService } from '../../src/services/payments.service';
+import { notificationsService } from '../../src/services/notifications.service';
+import { formatCaseDate } from '../../src/services/cases.service';
+
+const formatCompactAmount = (amount: number): string => {
+  if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
+  if (amount >= 1000) return `₹${Math.round(amount / 1000)}k`;
+  return `₹${Math.round(amount)}`;
+};
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -24,26 +40,64 @@ export default function DashboardScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
-  // Stats state with Figma defaults
-  const [stats, _setStats] = useState({
-    hearings: 3,
-    deadlines: 4,
-    tasks: 7,
-    pendingAmount: '₹42k',
+  const [stats, setStats] = useState({
+    hearings: 0,
+    deadlines: 0,
+    tasks: 0,
+    pendingAmount: '₹0',
   });
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [todayHearings, setTodayHearings] = useState<HearingItem[]>([]);
+  const [upcomingTasks, setUpcomingTasks] = useState<TaskItem[]>([]);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
+    const todayStart = new Date();
+    todayStart.setUTCHours(0, 0, 0, 0);
+    const inSevenDays = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const todayIso = todayStart.toISOString().slice(0, 10);
+
     try {
-      // Connects to existing health and domain endpoints
-      await apiClient.get('/health');
-    } catch {
-      // Keeps Figma design values if server data is pending
-    }
-  };
+      const [calendarRes, tasksRes, paymentsRes, unreadRes] = await Promise.all([
+        hearingsService
+          .calendar({ fromDate: todayStart.toISOString(), toDate: inSevenDays.toISOString() })
+          .catch(() => null),
+        tasksService.list({ limit: 20 }).catch(() => null),
+        paymentsService.list({ limit: 5 }).catch(() => null),
+        notificationsService.unreadCount().catch(() => null),
+      ]);
 
-  useEffect(() => {
-    fetchDashboardData();
+      const hearings = calendarRes?.hearings ?? [];
+      const allTasks = tasksRes?.data ?? [];
+      const openTasks = allTasks.filter(
+        (t) => t.status === 'PENDING' || t.status === 'IN_PROGRESS',
+      );
+      const dueTasks = openTasks.filter((t) => Boolean(t.dueDate));
+
+      setTodayHearings(
+        hearings.filter((h) => h.date.slice(0, 10) === todayIso).slice(0, 3),
+      );
+      setUpcomingTasks(dueTasks.slice(0, 3));
+
+      setStats({
+        hearings: hearings.length,
+        deadlines: dueTasks.length,
+        tasks: openTasks.length,
+        pendingAmount: formatCompactAmount(paymentsRes?.summary?.totalPending ?? 0),
+      });
+
+      if (unreadRes) {
+        setUnreadCount(unreadRes.unreadCount ?? 0);
+      }
+    } catch {
+      // Keep current state when offline
+    }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void fetchDashboardData();
+    }, [fetchDashboardData]),
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -58,8 +112,26 @@ export default function DashboardScreen() {
     return parts[0].slice(0, 2).toUpperCase();
   };
 
-  const displayName = user?.name || 'Adv. Sharma';
+  const displayName = user?.name || 'Advocate';
   const initials = getInitials(user?.name);
+  const query = searchQuery.trim().toLowerCase();
+
+  const visibleHearings = query
+    ? todayHearings.filter(
+        (h) =>
+          h.title.toLowerCase().includes(query) ||
+          h.case.title.toLowerCase().includes(query) ||
+          h.court.toLowerCase().includes(query),
+      )
+    : todayHearings;
+
+  const visibleTasks = query
+    ? upcomingTasks.filter(
+        (t) =>
+          t.title.toLowerCase().includes(query) ||
+          (t.case?.title ?? '').toLowerCase().includes(query),
+      )
+    : upcomingTasks;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -68,7 +140,11 @@ export default function DashboardScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={COLORS.primary}
+          />
         }
       >
         {/* Header */}
@@ -76,23 +152,30 @@ export default function DashboardScreen() {
           <View style={styles.profileRow}>
             <AvatarCircle initials={initials} size={44} />
             <View style={styles.greetingContainer}>
-              <Text style={styles.greetingText}>Good Morning,</Text>
+              <Text style={styles.greetingText}>Practice Overview,</Text>
               <Text style={styles.userNameText}>{displayName}</Text>
             </View>
           </View>
 
           <TouchableOpacity
             style={styles.bellButton}
-            onPress={() => router.push('/(tabs)/more')}
+            onPress={() => router.push('/notifications')}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Ionicons name="notifications-outline" size={20} color={COLORS.textPrimary} />
+            {unreadCount > 0 && (
+              <View style={styles.unreadBadge}>
+                <Text style={styles.unreadBadgeText}>
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
 
         {/* Search Bar */}
         <SearchBar
-          placeholder="Search cases, clients, documents..."
+          placeholder="Search schedule, deadlines..."
           value={searchQuery}
           onChangeText={setSearchQuery}
           onClear={() => setSearchQuery('')}
@@ -100,10 +183,30 @@ export default function DashboardScreen() {
 
         {/* 4 Stat Cards Row */}
         <View style={styles.statsRow}>
-          <StatCard value={stats.hearings} label="Hearings" color={COLORS.blue} />
-          <StatCard value={stats.deadlines} label="Deadlines" color={COLORS.red} />
-          <StatCard value={stats.tasks} label="Tasks" color={COLORS.green} />
-          <StatCard value={stats.pendingAmount} label="Pending" color={COLORS.amber} />
+          <StatCard
+            value={stats.hearings}
+            label="Hearings"
+            color={COLORS.blue}
+            onPress={() => router.push('/(tabs)/calendar')}
+          />
+          <StatCard
+            value={stats.deadlines}
+            label="Deadlines"
+            color={COLORS.red}
+            onPress={() => router.push('/tasks')}
+          />
+          <StatCard
+            value={stats.tasks}
+            label="Tasks"
+            color={COLORS.green}
+            onPress={() => router.push('/tasks')}
+          />
+          <StatCard
+            value={stats.pendingAmount}
+            label="Pending"
+            color={COLORS.amber}
+            onPress={() => router.push('/payments')}
+          />
         </View>
 
         {/* Today's Schedule Section */}
@@ -114,59 +217,79 @@ export default function DashboardScreen() {
           </TouchableOpacity>
         </View>
 
-        <ScheduleCard
-          title="Sharma vs Singh"
-          subtitle="10:30 AM • District Court, Room 4"
-          badgeLabel="HEARING"
-          badgeVariant="HEARING"
-          accentColor={COLORS.blue}
-          onPress={() => router.push('/cases/1')}
-        />
-
-        <ScheduleCard
-          title="ABC Ltd vs XYZ"
-          subtitle="02:00 PM • High Court, Room 12"
-          badgeLabel="MEETING"
-          badgeVariant="MEETING"
-          accentColor={COLORS.green}
-          onPress={() => router.push('/cases/2')}
-        />
+        {visibleHearings.length === 0 ? (
+          <TouchableOpacity
+            style={styles.emptyCard}
+            onPress={() => router.push('/calendar/new')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.emptyText}>No hearings scheduled today. Tap to schedule one.</Text>
+          </TouchableOpacity>
+        ) : (
+          visibleHearings.map((hearing) => (
+            <ScheduleCard
+              key={hearing.id}
+              title={hearing.title}
+              subtitle={`${formatHearingTime(hearing.date)} · ${hearing.court}${
+                hearing.courtroom ? `, ${hearing.courtroom}` : ''
+              }`}
+              badgeLabel={HEARING_STATUS_LABELS[hearing.status]}
+              badgeVariant={hearingStatusVariant(hearing.status)}
+              accentColor={COLORS.blue}
+              onPress={() => router.push(`/calendar/${hearing.id}`)}
+            />
+          ))
+        )}
 
         {/* Upcoming Deadlines Section */}
         <View style={[styles.sectionHeaderRow, { marginTop: SPACING.lg }]}>
           <Text style={styles.sectionTitle}>Upcoming Deadlines</Text>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/calendar')}>
+          <TouchableOpacity onPress={() => router.push('/tasks')}>
             <Text style={styles.viewAllText}>View All</Text>
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          style={styles.deadlinesCard}
-          onPress={() => router.push('/(tabs)/calendar')}
-          activeOpacity={0.7}
-        >
-          <View style={styles.deadlineLeft}>
-            <View style={styles.redDot} />
-            <View>
-              <Text style={styles.deadlineTitle}>File written submission</Text>
-              <Text style={styles.deadlineSubtitle}>ABC Ltd vs XYZ</Text>
-            </View>
-          </View>
-          <Text style={styles.todayTag}>Today</Text>
-        </TouchableOpacity>
+        {visibleTasks.length === 0 ? (
+          <TouchableOpacity
+            style={styles.emptyCard}
+            onPress={() => router.push('/tasks/new')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.emptyText}>No upcoming task deadlines. Tap to add a task.</Text>
+          </TouchableOpacity>
+        ) : (
+          visibleTasks.map((task) => (
+            <TouchableOpacity
+              key={task.id}
+              style={styles.deadlinesCard}
+              onPress={() => router.push(`/tasks/edit?id=${task.id}`)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.deadlineLeft}>
+                <View style={styles.redDot} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.deadlineTitle} numberOfLines={1}>
+                    {task.title}
+                  </Text>
+                  <Text style={styles.deadlineSubtitle} numberOfLines={1}>
+                    {task.case?.title ?? 'Practice Task'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.todayTag}>
+                {task.dueDate ? formatCaseDate(task.dueDate) : 'Due'}
+              </Text>
+            </TouchableOpacity>
+          ))
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   scrollContent: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
@@ -178,24 +301,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: SPACING.sm,
   },
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  greetingContainer: {
-    justifyContent: 'center',
-  },
-  greetingText: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginBottom: 2,
-  },
-  userNameText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  greetingContainer: { justifyContent: 'center' },
+  greetingText: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 2 },
+  userNameText: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
   bellButton: {
     width: 40,
     height: 40,
@@ -206,11 +315,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginVertical: SPACING.md,
+  unreadBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: COLORS.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
   },
+  unreadBadgeText: { fontSize: 9, fontWeight: '800', color: COLORS.textInverse },
+  statsRow: { flexDirection: 'row', gap: SPACING.sm, marginVertical: SPACING.md },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -218,16 +336,17 @@ const styles = StyleSheet.create({
     marginTop: SPACING.md,
     marginBottom: SPACING.md,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  viewAllText: { fontSize: 13, fontWeight: '600', color: COLORS.blue },
+  emptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
   },
-  viewAllText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.blue,
-  },
+  emptyText: { fontSize: 13, color: COLORS.textSecondary },
   deadlinesCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -237,31 +356,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.md,
+    marginBottom: SPACING.sm,
+    gap: SPACING.sm,
   },
-  deadlineLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  redDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.red,
-  },
-  deadlineTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 2,
-  },
-  deadlineSubtitle: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
-  todayTag: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.red,
-  },
+  deadlineLeft: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, flex: 1 },
+  redDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.red },
+  deadlineTitle: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 2 },
+  deadlineSubtitle: { fontSize: 12, color: COLORS.textSecondary },
+  todayTag: { fontSize: 12, fontWeight: '700', color: COLORS.red },
 });

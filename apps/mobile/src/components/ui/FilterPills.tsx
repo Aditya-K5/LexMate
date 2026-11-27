@@ -3,7 +3,7 @@ import { ScrollView, TouchableOpacity, Text, StyleSheet, View } from 'react-nati
 import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
 
 interface FilterPillsProps {
-  options: string[];
+  options: readonly string[];
   selected: string;
   onSelect: (option: string) => void;
 }

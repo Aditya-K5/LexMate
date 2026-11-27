@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,78 +6,200 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
-import { apiClient } from '../../src/lib/api-client';
-
-interface PaymentItem {
-  id: string;
-  invoiceNumber: string;
-  clientName: string;
-  caseName: string;
-  amount: string;
-  status: 'PAID' | 'PENDING' | 'OVERDUE';
-  date: string;
-}
-
-const INITIAL_PAYMENTS: PaymentItem[] = [
-  {
-    id: '1',
-    invoiceNumber: '#INV-2025-01',
-    clientName: 'Raj Sharma',
-    caseName: 'Sharma vs Singh',
-    amount: '₹30,000',
-    status: 'PAID',
-    date: '15 Sep 2025',
-  },
-  {
-    id: '2',
-    invoiceNumber: '#INV-2025-02',
-    clientName: 'Raj Sharma',
-    caseName: 'Sharma vs Verma',
-    amount: '₹20,000',
-    status: 'PENDING',
-    date: 'Due 30 Sep 2025',
-  },
-  {
-    id: '3',
-    invoiceNumber: '#INV-2025-03',
-    clientName: 'ABC Ltd',
-    caseName: 'ABC Ltd vs XYZ',
-    amount: '₹22,000',
-    status: 'PENDING',
-    date: 'Due 05 Oct 2025',
-  },
-];
+import { FilterPills } from '../../src/components/ui/FilterPills';
+import { SearchBar } from '../../src/components/ui/SearchBar';
+import { AppButton } from '../../src/components/ui/AppButton';
+import {
+  PAYMENT_FILTERS,
+  PAYMENT_FILTER_STATUS,
+  PaymentFilter,
+  PaymentItem,
+  PaymentsSummary,
+  paymentsService,
+  paymentStatusVariant,
+} from '../../src/services/payments.service';
+import { formatCaseCurrency, formatCaseDate } from '../../src/services/cases.service';
 
 export default function PaymentsScreen() {
-  const [payments, setPayments] = useState<PaymentItem[]>(INITIAL_PAYMENTS);
-  const [refreshing, setRefreshing] = useState(false);
+  const router = useRouter();
+  const [selectedFilter, setSelectedFilter] = useState<PaymentFilter>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [payments, setPayments] = useState<PaymentItem[]>([]);
+  const [summary, setSummary] = useState<PaymentsSummary>({
+    totalAmount: 0,
+    totalCollected: 0,
+    totalPending: 0,
+    overdueCount: 0,
+    currency: 'INR',
+  });
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchPayments = async () => {
-    try {
-      const res = await apiClient.get<PaymentItem[]>('/payments');
-      if (Array.isArray(res) && res.length > 0) {
-        setPayments(res);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadPayments = useCallback(
+    async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (mode === 'initial') setIsLoading(true);
+      setError(null);
+
+      try {
+        const status =
+          selectedFilter === 'All' ? undefined : PAYMENT_FILTER_STATUS[selectedFilter];
+        const res = await paymentsService.list({
+          search: debouncedSearch || undefined,
+          status,
+          limit: 50,
+        });
+        setPayments(res.data ?? []);
+        if (res.summary) setSummary(res.summary);
+      } catch (err) {
+        setPayments([]);
+        setError(err instanceof Error ? err.message : 'Unable to load payments');
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
       }
-    } catch {
-      // Retains default payments
+    },
+    [debouncedSearch, selectedFilter],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPayments();
+    }, [loadPayments]),
+  );
+
+  const handleFilterSelect = (option: string) => {
+    if ((PAYMENT_FILTERS as readonly string[]).includes(option)) {
+      setSelectedFilter(option as PaymentFilter);
     }
   };
 
-  useEffect(() => {
-    fetchPayments();
-  }, []);
+  const handleInvoicePress = (item: PaymentItem) => {
+    const remaining = Math.max(item.amount - item.paidAmount, 0);
+    if (remaining <= 0 || item.status === 'PAID') {
+      router.push(`/payments/edit?id=${item.id}`);
+      return;
+    }
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchPayments();
-    setRefreshing(false);
+    Alert.alert(
+      item.invoiceNumber || 'Invoice',
+      `Remaining balance: ${formatCaseCurrency(remaining, item.currency)}`,
+      [
+        {
+          text: 'Mark Fully Paid',
+          onPress: async () => {
+            try {
+              await paymentsService.recordPayment(item.id, remaining);
+              void loadPayments('refresh');
+            } catch (err) {
+              Alert.alert('Error', err instanceof Error ? err.message : 'Could not record payment');
+            }
+          },
+        },
+        {
+          text: 'Edit Invoice',
+          onPress: () => router.push(`/payments/edit?id=${item.id}`),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
+  };
+
+  const renderBody = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.stateContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.stateText}>Loading invoices…</Text>
+        </View>
+      );
+    }
+
+    if (error) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Text style={styles.stateTitle}>Could not load payments</Text>
+          <Text style={styles.stateText}>{error}</Text>
+          <AppButton
+            title="Retry"
+            onPress={() => void loadPayments()}
+            variant="secondary"
+            style={styles.retryBtn}
+          />
+        </View>
+      );
+    }
+
+    if (payments.length === 0) {
+      return (
+        <View style={styles.stateContainer}>
+          <Ionicons name="card-outline" size={40} color={COLORS.textMuted} />
+          <Text style={styles.stateTitle}>No invoices found</Text>
+          <Text style={styles.stateText}>
+            Create a retainer or legal fee invoice to track collections.
+          </Text>
+          <AppButton
+            title="New Invoice"
+            onPress={() => router.push('/payments/new')}
+            style={styles.retryBtn}
+          />
+        </View>
+      );
+    }
+
+    return payments.map((p) => (
+      <TouchableOpacity
+        key={p.id}
+        style={styles.paymentCard}
+        onPress={() => handleInvoicePress(p)}
+        activeOpacity={0.7}
+      >
+        <View style={styles.paymentLeft}>
+          <Text style={styles.invoiceNumber}>{p.invoiceNumber || 'Invoice'}</Text>
+          <Text style={styles.clientCase} numberOfLines={1}>
+            {p.client.name}
+            {p.case ? ` · ${p.case.title}` : ''}
+          </Text>
+          <Text style={styles.paymentDate}>
+            {p.status === 'PAID' && p.paidAt
+              ? `Paid ${formatCaseDate(p.paidAt)}`
+              : p.dueDate
+                ? `Due ${formatCaseDate(p.dueDate)}`
+                : `Created ${formatCaseDate(p.createdAt)}`}
+            {p.paidAmount > 0 && p.status !== 'PAID'
+              ? ` · Paid ${formatCaseCurrency(p.paidAmount, p.currency)}`
+              : ''}
+          </Text>
+        </View>
+        <View style={styles.paymentRight}>
+          <Text
+            style={[
+              styles.amount,
+              { color: p.status === 'PAID' ? COLORS.green : COLORS.red },
+            ]}
+          >
+            {formatCaseCurrency(p.amount, p.currency)}
+          </Text>
+          <StatusBadge label={p.status} variant={paymentStatusVariant(p.status)} />
+        </View>
+      </TouchableOpacity>
+    ));
   };
 
   return (
@@ -89,7 +211,7 @@ export default function PaymentsScreen() {
           showBack
           rightAction={
             <TouchableOpacity
-              onPress={() => Alert.alert('New Invoice', 'Generate a new legal fee invoice or retainer')}
+              onPress={() => router.push('/payments/new')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
               <Ionicons name="add" size={24} color={COLORS.textPrimary} />
@@ -97,52 +219,51 @@ export default function PaymentsScreen() {
           }
         />
 
-        {/* 2 Stat Cards matching Figma Payment Summary */}
         <View style={styles.summaryRow}>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Pending Fee</Text>
-            <Text style={[styles.statValue, { color: COLORS.red }]}>₹42,000</Text>
+            <Text style={[styles.statValue, { color: COLORS.red }]}>
+              {formatCaseCurrency(summary.totalPending, summary.currency)}
+            </Text>
           </View>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Collected</Text>
-            <Text style={[styles.statValue, { color: COLORS.green }]}>₹30,000</Text>
+            <Text style={[styles.statValue, { color: COLORS.green }]}>
+              {formatCaseCurrency(summary.totalCollected, summary.currency)}
+            </Text>
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Recent Invoices</Text>
+        <SearchBar
+          placeholder="Search invoices, clients, cases..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onClear={() => setSearchQuery('')}
+        />
+
+        <FilterPills
+          options={PAYMENT_FILTERS}
+          selected={selectedFilter}
+          onSelect={handleFilterSelect}
+        />
+
+        <Text style={styles.sectionTitle}>Invoices</Text>
 
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                void loadPayments('refresh');
+              }}
+              tintColor={COLORS.primary}
+            />
           }
         >
-          {payments.map((p) => (
-            <View key={p.id} style={styles.paymentCard}>
-              <View style={styles.paymentLeft}>
-                <Text style={styles.invoiceNumber}>{p.invoiceNumber}</Text>
-                <Text style={styles.clientCase}>
-                  {p.clientName} • {p.caseName}
-                </Text>
-                <Text style={styles.paymentDate}>{p.date}</Text>
-              </View>
-              <View style={styles.paymentRight}>
-                <Text
-                  style={[
-                    styles.amount,
-                    { color: p.status === 'PAID' ? COLORS.green : COLORS.red },
-                  ]}
-                >
-                  {p.amount}
-                </Text>
-                <StatusBadge
-                  label={p.status}
-                  variant={p.status === 'PAID' ? 'COMPLETED' : 'DEADLINE'}
-                />
-              </View>
-            </View>
-          ))}
+          {renderBody()}
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -150,19 +271,9 @@ export default function PaymentsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-    paddingHorizontal: SPACING.lg,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-    marginVertical: SPACING.md,
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, paddingHorizontal: SPACING.lg },
+  summaryRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm },
   statCard: {
     flex: 1,
     backgroundColor: COLORS.surface,
@@ -171,28 +282,18 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: SPACING.md,
   },
-  statLabel: {
-    fontSize: 11,
-    color: COLORS.textSecondary,
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: '800',
-  },
+  statLabel: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 4 },
+  statValue: { fontSize: 20, fontWeight: '800' },
   sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    marginBottom: SPACING.sm,
+    marginBottom: SPACING.xs,
   },
-  listContent: {
-    paddingBottom: SPACING.xxl,
-  },
+  listContent: { paddingBottom: SPACING.xxl, flexGrow: 1 },
   paymentCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -200,31 +301,25 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.sm,
   },
-  paymentLeft: {
+  paymentLeft: { flex: 1, marginRight: SPACING.sm },
+  invoiceNumber: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 2 },
+  clientCase: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 2 },
+  paymentDate: { fontSize: 11, color: COLORS.textMuted },
+  paymentRight: { alignItems: 'flex-end', gap: 4 },
+  amount: { fontSize: 16, fontWeight: '800' },
+  stateContainer: {
     flex: 1,
-    marginRight: SPACING.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.xxxl * 1.5,
+    gap: SPACING.sm,
   },
-  invoiceNumber: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 2,
-  },
-  clientCase: {
-    fontSize: 12,
+  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateText: {
+    fontSize: 13,
     color: COLORS.textSecondary,
-    marginBottom: 2,
+    textAlign: 'center',
+    paddingHorizontal: SPACING.lg,
   },
-  paymentDate: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
-  paymentRight: {
-    alignItems: 'flex-end',
-    gap: SPACING.xs,
-  },
-  amount: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
+  retryBtn: { marginTop: SPACING.sm, minWidth: 140 },
 });

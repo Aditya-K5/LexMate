@@ -1,9 +1,66 @@
-import { View, Text } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, ScrollView, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { COLORS, SPACING } from '../../src/theme/tokens';
+import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
+import { ClientForm, ClientFormValues } from '../../src/components/forms/ClientForm';
+import { clientsService } from '../../src/services/clients.service';
 
 export default function NewClientScreen() {
+  const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleSubmit = useCallback(
+    async (values: ClientFormValues) => {
+      setSubmitting(true);
+      setErrorMessage(null);
+
+      try {
+        const created = await clientsService.create({
+          name: values.name.trim(),
+          phone: values.phone.trim(),
+          email: values.email.trim() || undefined,
+          companyName: values.companyName.trim() || undefined,
+          address: values.address.trim() || undefined,
+          notes: values.notes.trim() || undefined,
+        });
+        router.replace(`/clients/${created.id}`);
+      } catch (err) {
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Unable to create client. Please try again.',
+        );
+        setSubmitting(false);
+      }
+    },
+    [router],
+  );
+
   return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Text>New Client Shell</Text>
-    </View>
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.container}>
+        <ScreenHeader title="New Client" showBack />
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
+        >
+          <ClientForm
+            submitting={submitting}
+            errorMessage={errorMessage}
+            submitLabel="Create Client"
+            onSubmit={handleSubmit}
+          />
+        </ScrollView>
+      </View>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, paddingHorizontal: SPACING.lg },
+  scrollContent: { paddingBottom: SPACING.xxxl },
+});
