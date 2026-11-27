@@ -5,6 +5,7 @@ export * from './CaseCard';
 export * from './DatePickerStrip';
 export * from './DocumentCard';
 export * from './FilterPills';
+export * from './MonthlyCalendarModal';
 export * from './ScheduleCard';
 export * from './ScreenHeader';
 export * from './SegmentedTabs';

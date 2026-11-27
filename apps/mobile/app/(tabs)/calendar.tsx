@@ -14,6 +14,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { DatePickerStrip, DayItem } from '../../src/components/ui/DatePickerStrip';
+import {
+  CalendarDateMarkers,
+  getMonthDateRange,
+  MonthlyCalendarModal,
+} from '../../src/components/ui/MonthlyCalendarModal';
 import { ScheduleCard } from '../../src/components/ui/ScheduleCard';
 import { AppButton } from '../../src/components/ui/AppButton';
 import {
@@ -55,6 +60,8 @@ export default function CalendarScreen() {
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [hearings, setHearings] = useState<HearingItem[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [monthMarkers, setMonthMarkers] = useState<Record<string, CalendarDateMarkers>>({});
+  const [isMonthModalVisible, setIsMonthModalVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +99,26 @@ export default function CalendarScreen() {
       void loadCalendar();
     }, [loadCalendar]),
   );
+
+  const loadMonthMarkers = useCallback(async (year: number, monthIndex: number) => {
+    try {
+      const range = getMonthDateRange(year, monthIndex);
+      const feed = await hearingsService.calendar(range);
+      const next: Record<string, CalendarDateMarkers> = {};
+      (feed.hearings ?? []).forEach((h) => {
+        const key = h.date.slice(0, 10);
+        next[key] = { ...next[key], hasHearing: true };
+      });
+      (feed.tasks ?? []).forEach((t) => {
+        if (!t.dueDate) return;
+        const key = t.dueDate.slice(0, 10);
+        next[key] = { ...next[key], hasTask: true };
+      });
+      setMonthMarkers(next);
+    } catch {
+      // Optional visual markers; ignore if unavailable
+    }
+  }, []);
 
   const selectedHearings = useMemo(
     () => hearings.filter((h) => h.date.slice(0, 10) === selectedDate),
@@ -215,14 +242,27 @@ export default function CalendarScreen() {
             <TouchableOpacity
               style={styles.iconBtn}
               onPress={() => setSelectedDate(shiftDate(selectedDate, -7))}
+              accessibilityLabel="Previous Week"
             >
               <Ionicons name="chevron-back" size={18} color={COLORS.textPrimary} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.iconBtn}
               onPress={() => setSelectedDate(shiftDate(selectedDate, 7))}
+              accessibilityLabel="Next Week"
             >
               <Ionicons name="chevron-forward" size={18} color={COLORS.textPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.iconBtn, isMonthModalVisible && styles.iconBtnActive]}
+              onPress={() => setIsMonthModalVisible(true)}
+              accessibilityLabel="Open Monthly Calendar"
+            >
+              <Ionicons
+                name={isMonthModalVisible ? 'calendar' : 'calendar-outline'}
+                size={18}
+                color={isMonthModalVisible ? COLORS.textInverse : COLORS.blue}
+              />
             </TouchableOpacity>
             <TouchableOpacity style={styles.addButton} onPress={handleAddEvent} activeOpacity={0.8}>
               <Ionicons name="add" size={22} color={COLORS.textInverse} />
@@ -261,6 +301,16 @@ export default function CalendarScreen() {
         >
           {renderBody()}
         </ScrollView>
+
+        <MonthlyCalendarModal
+          visible={isMonthModalVisible}
+          selectedDate={selectedDate}
+          todayIso={todayIso}
+          markersByDate={monthMarkers}
+          onSelectDate={setSelectedDate}
+          onMonthChange={loadMonthMarkers}
+          onClose={() => setIsMonthModalVisible(false)}
+        />
       </View>
     </SafeAreaView>
   );
@@ -286,6 +336,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconBtnActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   addButton: {
     width: 38,

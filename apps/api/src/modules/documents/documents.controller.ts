@@ -22,6 +22,7 @@ import { DocumentsService, UploadedBinaryFile } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { QueryDocumentsDto } from './dto/query-documents.dto';
+import { UploadChunkDto } from './dto/upload-chunk.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -96,6 +97,17 @@ export class DocumentsController {
     @Body() dto: CreateDocumentDto,
   ) {
     return this.documentsService.uploadFile(organizationId, userId, file, dto);
+  }
+
+  @RequirePermissions(Permission.DOCUMENT_CREATE)
+  @Post('upload-chunk')
+  @HttpCode(HttpStatus.OK)
+  async uploadChunk(
+    @CurrentTenant() organizationId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: UploadChunkDto,
+  ) {
+    return this.documentsService.uploadChunk(organizationId, userId, dto);
   }
 
   @RequirePermissions(Permission.DOCUMENT_CREATE)

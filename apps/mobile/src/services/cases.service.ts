@@ -1,4 +1,15 @@
+import { localDb } from '../lib/local-storage';
+import {
+  hydrateCaseDetail,
+  hydrateCaseListItem,
+  toStoredCase,
+  toStoredDocument,
+  toStoredHearing,
+  toStoredTask,
+} from '../lib/local-hydrator';
+import { syncEngine } from '../lib/sync-engine';
 import { apiClient, Paginated } from '../lib/api-client';
+import { useAuthStore } from '../stores/auth.store';
 import type { StatusVariant } from '../components/ui/StatusBadge';
 
 export type CaseStatus = 'ACTIVE' | 'PENDING' | 'DISPOSED' | 'APPEALED' | 'ARCHIVED';
@@ -109,20 +120,274 @@ export interface ListCasesParams {
 }
 
 export const casesService = {
-  list: (params: ListCasesParams = {}) =>
-    apiClient.get<Paginated<CaseListItem>>('/cases', { params: { ...params } }),
+  list: async (params: ListCasesParams = {}): Promise<Paginated<CaseListItem>> => {
+    const { isAuthenticated } = useAuthStore.getState();
 
-  get: (caseId: string) => apiClient.get<CaseDetail>(`/cases/${caseId}`),
+    if (isAuthenticated) {
+      try {
+        const remote = await apiClient.get<Paginated<CaseListItem>>('/cases', {
+          params: { ...params },
+        });
 
-  create: (payload: CaseWritePayload) => apiClient.post<CaseListItem>('/cases', payload),
+        await localDb.update((db) => {
+          const dirtyIds = new Set(
+            db.outbox.filter((op) => op.entityType === 'case').map((op) => op.localId),
+          );
+          (remote.data ?? []).forEach((c) => {
+            if (c.organizationId) db.defaultOrgId = c.organizationId;
+            if (!dirtyIds.has(c.id)) {
+              db.cases[c.id] = toStoredCase(c, db.defaultOrgId);
+            }
+          });
+        });
 
-  update: (caseId: string, payload: Partial<CaseWritePayload>) =>
-    apiClient.patch<CaseListItem>(`/cases/${caseId}`, payload),
+        const db = await localDb.load();
+        const pendingLocal = Object.values(db.cases)
+          .filter((c) => {
+            if (!c.id.startsWith('loc_')) return false;
+            if (params.status && c.status !== params.status) return false;
+            if (params.clientId && c.clientId !== params.clientId) return false;
+            return true;
+          })
+          .map((c) => hydrateCaseListItem(db, c));
+
+        if (pendingLocal.length === 0) {
+          return remote;
+        }
+
+        const merged = [...pendingLocal, ...(remote.data ?? [])];
+        return {
+          data: merged,
+          meta: {
+            ...remote.meta,
+            total: remote.meta.total + pendingLocal.length,
+          },
+        };
+      } catch {
+        // Fall back to offline local storage
+      }
+    }
+
+    const db = await localDb.load();
+    let list = Object.values(db.cases).map((c) => hydrateCaseListItem(db, c));
+
+    if (params.status) {
+      list = list.filter((c) => c.status === params.status);
+    }
+    if (params.clientId) {
+      const targetClientId = localDb.resolveId(db, params.clientId) ?? params.clientId;
+      list = list.filter((c) => c.clientId === targetClientId || c.clientId === params.clientId);
+    }
+    if (params.search?.trim()) {
+      const q = params.search.trim().toLowerCase();
+      list = list.filter(
+        (c) =>
+          c.title.toLowerCase().includes(q) ||
+          c.caseNumber.toLowerCase().includes(q) ||
+          c.court.toLowerCase().includes(q) ||
+          c.client.name.toLowerCase().includes(q),
+      );
+    }
+
+    const sortDir = params.sortOrder === 'asc' ? 1 : -1;
+    list.sort((a, b) => {
+      if (params.sortBy === 'title') return a.title.localeCompare(b.title) * sortDir;
+      if (params.sortBy === 'caseNumber') return a.caseNumber.localeCompare(b.caseNumber) * sortDir;
+      if (params.sortBy === 'nextHearingDate') {
+        const ta = a.nextHearingDate ? new Date(a.nextHearingDate).getTime() : Number.MAX_SAFE_INTEGER;
+        const tb = b.nextHearingDate ? new Date(b.nextHearingDate).getTime() : Number.MAX_SAFE_INTEGER;
+        return (ta - tb) * sortDir;
+      }
+      const key = params.sortBy === 'updatedAt' ? 'updatedAt' : 'createdAt';
+      return (new Date(a[key]).getTime() - new Date(b[key]).getTime()) * sortDir;
+    });
+
+    const page = params.page ?? 1;
+    const limit = params.limit ?? 50;
+    const paginated = list.slice((page - 1) * limit, page * limit);
+
+    return {
+      data: paginated,
+      meta: {
+        total: list.length,
+        page,
+        limit,
+        totalPages: Math.ceil(list.length / limit) || 1,
+      },
+    };
+  },
+
+  get: async (caseId: string): Promise<CaseDetail> => {
+    const dbSnapshot = await localDb.load();
+    const resolvedId = localDb.resolveId(dbSnapshot, caseId) ?? caseId;
+    const { isAuthenticated } = useAuthStore.getState();
+
+    if (isAuthenticated && !resolvedId.startsWith('loc_')) {
+      try {
+        const remote = await apiClient.get<CaseDetail>(`/cases/${resolvedId}`);
+        await localDb.update((db) => {
+          db.defaultOrgId = remote.organizationId || db.defaultOrgId;
+          db.cases[remote.id] = toStoredCase(remote, db.defaultOrgId);
+          remote.hearings.forEach((h) => {
+            if (!db.hearings[h.id]) {
+              db.hearings[h.id] = toStoredHearing(
+                {
+                  ...h,
+                  organizationId: remote.organizationId,
+                  caseId: remote.id,
+                  createdAt: remote.createdAt,
+                  updatedAt: remote.updatedAt,
+                  case: {
+                    id: remote.id,
+                    title: remote.title,
+                    caseNumber: remote.caseNumber,
+                    caseType: remote.caseType,
+                  },
+                },
+                db.defaultOrgId,
+              );
+            }
+          });
+          remote.documents.forEach((d) => {
+            if (!db.documents[d.id]) {
+              db.documents[d.id] = toStoredDocument(
+                {
+                  ...d,
+                  organizationId: remote.organizationId,
+                  caseId: remote.id,
+                  clientId: remote.clientId,
+                  storageKey: '',
+                  updatedAt: d.createdAt,
+                },
+                db.defaultOrgId,
+              );
+            }
+          });
+          remote.tasks.forEach((t) => {
+            if (!db.tasks[t.id]) {
+              db.tasks[t.id] = toStoredTask(
+                {
+                  ...t,
+                  organizationId: remote.organizationId,
+                  caseId: remote.id,
+                  updatedAt: t.createdAt,
+                },
+                db.defaultOrgId,
+              );
+            }
+          });
+        });
+        return remote;
+      } catch {
+        // Fall back to local
+      }
+    }
+
+    const db = await localDb.load();
+    const item = db.cases[resolvedId];
+    if (!item) {
+      throw new Error('Case not found in local storage');
+    }
+
+    return hydrateCaseDetail(db, item);
+  },
+
+  create: async (payload: CaseWritePayload): Promise<CaseListItem> => {
+    const now = new Date().toISOString();
+    const localId = `loc_case_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const { created, resolvedClientId } = await localDb.update((db) => {
+      const targetClientId = localDb.resolveId(db, payload.clientId) ?? payload.clientId;
+      const client = db.clients[targetClientId];
+
+      db.cases[localId] = {
+        id: localId,
+        clientId: targetClientId,
+        caseNumber: payload.caseNumber.trim(),
+        caseType: payload.caseType.trim(),
+        court: payload.court.trim(),
+        judge: payload.judge?.trim() || null,
+        status: payload.status ?? 'ACTIVE',
+        title: payload.title.trim(),
+        summary: payload.summary?.trim() || null,
+        nextHearingDate: payload.nextHearingDate || null,
+        clientNameFallback: client?.name,
+        createdAt: now,
+        updatedAt: now,
+      };
+      return {
+        resolvedClientId: targetClientId,
+        created: hydrateCaseListItem(db, db.cases[localId]),
+      };
+    });
+
+    await syncEngine.enqueue({
+      entityType: 'case',
+      operation: 'CREATE',
+      localId,
+      payload: {
+        ...payload,
+        clientId: resolvedClientId,
+        caseNumber: payload.caseNumber.trim(),
+        caseType: payload.caseType.trim(),
+        court: payload.court.trim(),
+        title: payload.title.trim(),
+      },
+    });
+
+    return created;
+  },
+
+  update: async (caseId: string, payload: Partial<CaseWritePayload>): Promise<CaseListItem> => {
+    const now = new Date().toISOString();
+
+    const { resolvedId, updated } = await localDb.update((db) => {
+      const targetId = localDb.resolveId(db, caseId) ?? caseId;
+      const existing = db.cases[targetId];
+      if (!existing) {
+        return {
+          resolvedId: targetId,
+          updated: {
+            id: targetId,
+            organizationId: db.defaultOrgId,
+            clientId: payload.clientId ?? '',
+            caseNumber: payload.caseNumber ?? '',
+            caseType: payload.caseType ?? '',
+            court: payload.court ?? '',
+            status: payload.status ?? 'ACTIVE',
+            title: payload.title ?? '',
+            createdAt: now,
+            updatedAt: now,
+            client: { id: payload.clientId ?? '', name: 'Client' },
+          } as CaseListItem,
+        };
+      }
+
+      db.cases[targetId] = {
+        ...existing,
+        ...payload,
+        clientId: payload.clientId
+          ? (localDb.resolveId(db, payload.clientId) ?? payload.clientId)
+          : existing.clientId,
+        updatedAt: now,
+      };
+      return {
+        resolvedId: targetId,
+        updated: hydrateCaseListItem(db, db.cases[targetId]),
+      };
+    });
+
+    await syncEngine.enqueue({
+      entityType: 'case',
+      operation: 'UPDATE',
+      localId: resolvedId,
+      remoteId: resolvedId.startsWith('loc_') ? undefined : resolvedId,
+      payload: { ...payload },
+    });
+
+    return updated;
+  },
 };
-
-// ==========================================
-// Figma filter pills <-> API status mapping
-// ==========================================
 
 export const CASE_FILTERS = ['All', 'Ongoing', 'Completed', 'On Hold'] as const;
 export type CaseFilter = (typeof CASE_FILTERS)[number];
@@ -164,15 +429,9 @@ export const caseStatusVariant = (status: CaseStatus): StatusVariant | undefined
   CASE_STATUS_VARIANTS[status];
 
 export const formatCaseDate = (value?: string | null): string => {
-  if (!value) {
-    return '—';
-  }
-
+  if (!value) return '—';
   const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return '—';
-  }
-
+  if (Number.isNaN(parsed.getTime())) return '—';
   return parsed.toLocaleDateString('en-GB', {
     day: '2-digit',
     month: 'short',

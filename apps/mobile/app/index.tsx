@@ -10,13 +10,18 @@ import { useAuthStore } from '../src/stores/auth.store';
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const { isAuthenticated, isLoading } = useAuthStore();
+  const { isAuthenticated, isGuest, isLoading, enterGuestMode } = useAuthStore();
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
+    if (!isLoading && (isAuthenticated || isGuest)) {
       router.replace('/(tabs)');
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [isAuthenticated, isGuest, isLoading, router]);
+
+  const handleContinueAsGuest = async () => {
+    await enterGuestMode();
+    router.replace('/(tabs)');
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -60,9 +65,9 @@ export default function WelcomeScreen() {
             style={styles.loginButton}
           />
           <AppButton
-            title="Continue to App"
+            title="Continue to App (Offline Mode)"
             variant="darkOutline"
-            onPress={() => router.replace('/(tabs)')}
+            onPress={handleContinueAsGuest}
             style={styles.guestButton}
             textStyle={styles.guestText}
           />

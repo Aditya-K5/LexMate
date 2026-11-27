@@ -14,6 +14,13 @@ export class ApiError extends Error {
   }
 }
 
+export const isOfflineOrNetworkError = (error: unknown): boolean => {
+  if (error instanceof ApiError) {
+    return error.status >= 500 || error.status === 408;
+  }
+  return true;
+};
+
 export interface PageMeta {
   total: number;
   page: number;
@@ -51,6 +58,7 @@ function unwrapEnvelope<T>(payload: unknown): T {
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
+  timeoutMs?: number;
 }
 
 export function buildApiUrl(
@@ -76,7 +84,7 @@ export function buildApiUrl(
 }
 
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { params, headers, body, ...customConfig } = options;
+  const { params, headers, body, timeoutMs = 6000, ...customConfig } = options;
 
   const url = buildApiUrl(endpoint, params);
   const token = await SecureStorage.getItem(TOKEN_KEY);
@@ -90,14 +98,26 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     defaultHeaders['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(url, {
-    ...customConfig,
-    body,
-    headers: {
-      ...defaultHeaders,
-      ...headers,
-    },
-  });
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer =
+    controller && timeoutMs > 0
+      ? setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...customConfig,
+      body,
+      signal: customConfig.signal ?? controller?.signal,
+      headers: {
+        ...defaultHeaders,
+        ...headers,
+      },
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 
   if (!response.ok) {
     let errorData: unknown;

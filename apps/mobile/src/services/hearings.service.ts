@@ -1,4 +1,13 @@
+import { localDb } from '../lib/local-storage';
+import {
+  hydrateHearingItem,
+  hydrateTaskItem,
+  toStoredHearing,
+  toStoredTask,
+} from '../lib/local-hydrator';
+import { syncEngine } from '../lib/sync-engine';
 import { apiClient, Paginated } from '../lib/api-client';
+import { useAuthStore } from '../stores/auth.store';
 import type { StatusVariant } from '../components/ui/StatusBadge';
 import type { TaskItem } from './tasks.service';
 
@@ -49,7 +58,7 @@ export interface HearingWritePayload {
 }
 
 export const hearingsService = {
-  list: (
+  list: async (
     params: {
       page?: number;
       limit?: number;
@@ -60,20 +69,336 @@ export const hearingsService = {
       fromDate?: string;
       toDate?: string;
     } = {},
-  ) => apiClient.get<Paginated<HearingItem>>('/hearings', { params: { ...params } }),
+  ): Promise<Paginated<HearingItem>> => {
+    const { isAuthenticated } = useAuthStore.getState();
 
-  calendar: (params: { fromDate?: string; toDate?: string } = {}) =>
-    apiClient.get<CalendarFeed>('/hearings/calendar', { params: { ...params } }),
+    if (isAuthenticated) {
+      try {
+        const remote = await apiClient.get<Paginated<HearingItem>>('/hearings', {
+          params: { ...params },
+        });
 
-  get: (hearingId: string) => apiClient.get<HearingItem>(`/hearings/${hearingId}`),
+        await localDb.update((db) => {
+          const dirtyIds = new Set(
+            db.outbox.filter((op) => op.entityType === 'hearing').map((op) => op.localId),
+          );
+          (remote.data ?? []).forEach((h) => {
+            if (h.organizationId) db.defaultOrgId = h.organizationId;
+            if (!dirtyIds.has(h.id)) {
+              db.hearings[h.id] = toStoredHearing(h, db.defaultOrgId);
+            }
+          });
+        });
 
-  create: (payload: HearingWritePayload) => apiClient.post<HearingItem>('/hearings', payload),
+        const db = await localDb.load();
+        const pendingLocal = Object.values(db.hearings)
+          .filter((h) => {
+            if (!h.id.startsWith('loc_')) return false;
+            if (params.caseId && h.caseId !== params.caseId) return false;
+            if (params.status && h.status !== params.status) return false;
+            return true;
+          })
+          .map((h) => hydrateHearingItem(db, h));
 
-  update: (hearingId: string, payload: Partial<HearingWritePayload>) =>
-    apiClient.patch<HearingItem>(`/hearings/${hearingId}`, payload),
+        if (pendingLocal.length === 0) {
+          return remote;
+        }
 
-  remove: (hearingId: string) =>
-    apiClient.delete<{ deleted: boolean; id: string }>(`/hearings/${hearingId}`),
+        const merged = [...pendingLocal, ...(remote.data ?? [])].sort(
+          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+        );
+        return {
+          data: merged,
+          meta: {
+            ...remote.meta,
+            total: remote.meta.total + pendingLocal.length,
+          },
+        };
+      } catch {
+        // Fall back to offline
+      }
+    }
+
+    const db = await localDb.load();
+    let list = Object.values(db.hearings)
+      .map((h) => hydrateHearingItem(db, h))
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    if (params.caseId) {
+      const targetCaseId = localDb.resolveId(db, params.caseId) ?? params.caseId;
+      list = list.filter((h) => h.caseId === targetCaseId || h.caseId === params.caseId);
+    }
+    if (params.status) {
+      list = list.filter((h) => h.status === params.status);
+    }
+    if (params.search?.trim()) {
+      const q = params.search.trim().toLowerCase();
+      list = list.filter(
+        (h) =>
+          h.title.toLowerCase().includes(q) ||
+          h.court.toLowerCase().includes(q) ||
+          h.case.title.toLowerCase().includes(q) ||
+          h.case.caseNumber.toLowerCase().includes(q),
+      );
+    }
+    if (params.fromDate && params.toDate) {
+      const from = new Date(params.fromDate).getTime();
+      const to = new Date(params.toDate).getTime();
+      list = list.filter((h) => {
+        const t = new Date(h.date).getTime();
+        return t >= from && t <= to;
+      });
+    } else if (params.date) {
+      const day = params.date.slice(0, 10);
+      list = list.filter((h) => h.date.slice(0, 10) === day);
+    }
+
+    const page = params.page ?? 1;
+    const limit = params.limit ?? 50;
+    const paginated = list.slice((page - 1) * limit, page * limit);
+
+    return {
+      data: paginated,
+      meta: {
+        total: list.length,
+        page,
+        limit,
+        totalPages: Math.ceil(list.length / limit) || 1,
+      },
+    };
+  },
+
+  calendar: async (params: { fromDate?: string; toDate?: string } = {}): Promise<CalendarFeed> => {
+    const { isAuthenticated } = useAuthStore.getState();
+
+    if (isAuthenticated) {
+      try {
+        const remote = await apiClient.get<CalendarFeed>('/hearings/calendar', {
+          params: { ...params },
+        });
+
+        await localDb.update((db) => {
+          const dirtyHearings = new Set(
+            db.outbox.filter((op) => op.entityType === 'hearing').map((op) => op.localId),
+          );
+          const dirtyTasks = new Set(
+            db.outbox.filter((op) => op.entityType === 'task').map((op) => op.localId),
+          );
+          (remote.hearings ?? []).forEach((h) => {
+            if (!dirtyHearings.has(h.id)) {
+              db.hearings[h.id] = toStoredHearing(h, db.defaultOrgId);
+            }
+          });
+          (remote.tasks ?? []).forEach((t) => {
+            if (!dirtyTasks.has(t.id)) {
+              db.tasks[t.id] = toStoredTask(t, db.defaultOrgId);
+            }
+          });
+        });
+
+        const db = await localDb.load();
+        const from = params.fromDate ? new Date(params.fromDate).getTime() : Number.MIN_SAFE_INTEGER;
+        const to = params.toDate ? new Date(params.toDate).getTime() : Number.MAX_SAFE_INTEGER;
+
+        const pendingHearings = Object.values(db.hearings)
+          .filter((h) => {
+            if (!h.id.startsWith('loc_')) return false;
+            const t = new Date(h.date).getTime();
+            return t >= from && t <= to;
+          })
+          .map((h) => hydrateHearingItem(db, h));
+
+        const pendingTasks = Object.values(db.tasks)
+          .filter((task) => {
+            if (!task.id.startsWith('loc_') || !task.dueDate) return false;
+            const t = new Date(task.dueDate).getTime();
+            return t >= from && t <= to;
+          })
+          .map((task) => hydrateTaskItem(db, task));
+
+        if (pendingHearings.length === 0 && pendingTasks.length === 0) {
+          return remote;
+        }
+
+        return {
+          hearings: [...pendingHearings, ...(remote.hearings ?? [])],
+          tasks: [...pendingTasks, ...(remote.tasks ?? [])],
+        };
+      } catch {
+        // Use local storage
+      }
+    }
+
+    const db = await localDb.load();
+    let hearings = Object.values(db.hearings)
+      .map((h) => hydrateHearingItem(db, h))
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    let tasks = Object.values(db.tasks)
+      .filter((t) => Boolean(t.dueDate))
+      .map((t) => hydrateTaskItem(db, t));
+
+    if (params.fromDate && params.toDate) {
+      const from = new Date(params.fromDate).getTime();
+      const to = new Date(params.toDate).getTime();
+      hearings = hearings.filter((h) => {
+        const t = new Date(h.date).getTime();
+        return t >= from && t <= to;
+      });
+      tasks = tasks.filter((task) => {
+        if (!task.dueDate) return false;
+        const t = new Date(task.dueDate).getTime();
+        return t >= from && t <= to;
+      });
+    }
+
+    return { hearings, tasks };
+  },
+
+  get: async (hearingId: string): Promise<HearingItem> => {
+    const dbSnapshot = await localDb.load();
+    const resolvedId = localDb.resolveId(dbSnapshot, hearingId) ?? hearingId;
+    const { isAuthenticated } = useAuthStore.getState();
+
+    if (isAuthenticated && !resolvedId.startsWith('loc_')) {
+      try {
+        const remote = await apiClient.get<HearingItem>(`/hearings/${resolvedId}`);
+        await localDb.update((db) => {
+          db.hearings[remote.id] = toStoredHearing(remote, db.defaultOrgId);
+        });
+        return remote;
+      } catch {
+        // Fall back to local
+      }
+    }
+
+    const db = await localDb.load();
+    const item = db.hearings[resolvedId];
+    if (!item) throw new Error('Hearing not found in local storage');
+    return hydrateHearingItem(db, item);
+  },
+
+  create: async (payload: HearingWritePayload): Promise<HearingItem> => {
+    const now = new Date().toISOString();
+    const localId = `loc_hr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const { created, resolvedCaseId } = await localDb.update((db) => {
+      const targetCaseId = localDb.resolveId(db, payload.caseId) ?? payload.caseId;
+      const matchedCase = db.cases[targetCaseId];
+
+      db.hearings[localId] = {
+        id: localId,
+        caseId: targetCaseId,
+        title: payload.title.trim(),
+        court: payload.court.trim(),
+        courtroom: payload.courtroom?.trim() || null,
+        judge: payload.judge?.trim() || null,
+        date: payload.date,
+        status: payload.status ?? 'SCHEDULED',
+        purpose: payload.purpose?.trim() || null,
+        outcome: payload.outcome?.trim() || null,
+        nextHearingDate: payload.nextHearingDate || null,
+        caseTitleFallback: matchedCase?.title,
+        caseNumberFallback: matchedCase?.caseNumber,
+        caseTypeFallback: matchedCase?.caseType,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      // Update linked case's nextHearingDate locally if newer/scheduled
+      if (matchedCase && (!matchedCase.nextHearingDate || payload.date > matchedCase.nextHearingDate)) {
+        matchedCase.nextHearingDate = payload.date;
+      }
+
+      return {
+        resolvedCaseId: targetCaseId,
+        created: hydrateHearingItem(db, db.hearings[localId]),
+      };
+    });
+
+    await syncEngine.enqueue({
+      entityType: 'hearing',
+      operation: 'CREATE',
+      localId,
+      payload: {
+        ...payload,
+        caseId: resolvedCaseId,
+        title: payload.title.trim(),
+        court: payload.court.trim(),
+      },
+    });
+
+    return created;
+  },
+
+  update: async (
+    hearingId: string,
+    payload: Partial<HearingWritePayload>,
+  ): Promise<HearingItem> => {
+    const now = new Date().toISOString();
+
+    const { resolvedId, updated } = await localDb.update((db) => {
+      const targetId = localDb.resolveId(db, hearingId) ?? hearingId;
+      const existing = db.hearings[targetId];
+      if (!existing) {
+        return {
+          resolvedId: targetId,
+          updated: {
+            id: targetId,
+            organizationId: db.defaultOrgId,
+            caseId: payload.caseId ?? '',
+            title: payload.title ?? '',
+            court: payload.court ?? '',
+            date: payload.date ?? now,
+            status: payload.status ?? 'SCHEDULED',
+            createdAt: now,
+            updatedAt: now,
+            case: { id: payload.caseId ?? '', title: '', caseNumber: '', caseType: '' },
+          } as HearingItem,
+        };
+      }
+
+      db.hearings[targetId] = {
+        ...existing,
+        ...payload,
+        caseId: payload.caseId
+          ? (localDb.resolveId(db, payload.caseId) ?? payload.caseId)
+          : existing.caseId,
+        updatedAt: now,
+      };
+      return {
+        resolvedId: targetId,
+        updated: hydrateHearingItem(db, db.hearings[targetId]),
+      };
+    });
+
+    await syncEngine.enqueue({
+      entityType: 'hearing',
+      operation: 'UPDATE',
+      localId: resolvedId,
+      remoteId: resolvedId.startsWith('loc_') ? undefined : resolvedId,
+      payload: { ...payload },
+    });
+
+    return updated;
+  },
+
+  remove: async (hearingId: string): Promise<{ deleted: boolean; id: string }> => {
+    const resolvedId = await localDb.update((db) => {
+      const targetId = localDb.resolveId(db, hearingId) ?? hearingId;
+      delete db.hearings[targetId];
+      return targetId;
+    });
+
+    await syncEngine.enqueue({
+      entityType: 'hearing',
+      operation: 'DELETE',
+      localId: resolvedId,
+      remoteId: resolvedId.startsWith('loc_') ? undefined : resolvedId,
+      payload: {},
+    });
+
+    return { deleted: true, id: resolvedId };
+  },
 };
 
 export const HEARING_STATUS_OPTIONS: HearingStatus[] = [

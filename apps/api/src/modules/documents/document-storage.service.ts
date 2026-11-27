@@ -89,6 +89,72 @@ export class DocumentStorageService {
   }
 
   /**
+   * Appends/writes a binary chunk for an in-flight chunked upload session.
+   * When all chunks (`0 .. totalChunks - 1`) are present, assembles and persists
+   * the final file via `saveFile` and cleans up temporary chunk storage.
+   */
+  async saveChunk(params: {
+    organizationId: string;
+    uploadId: string;
+    chunkIndex: number;
+    totalChunks: number;
+    dataBase64: string;
+    fileName: string;
+    mimeType?: string;
+  }): Promise<{ completed: boolean; receivedChunks: number; file?: StoredFileResult }> {
+    const { organizationId, uploadId, chunkIndex, totalChunks, dataBase64, fileName, mimeType } = params;
+    if (chunkIndex < 0 || chunkIndex >= totalChunks) {
+      throw new BadRequestException('Invalid chunk index');
+    }
+
+    const chunkDir = this.resolveStoragePath(`_chunks/${organizationId}/${uploadId}`);
+    await fs.promises.mkdir(chunkDir, { recursive: true });
+
+    const chunkBuffer = Buffer.from(dataBase64, 'base64');
+    if (chunkBuffer.length === 0) {
+      throw new BadRequestException('Empty chunk payload');
+    }
+
+    const chunkPath = path.join(chunkDir, `chunk_${String(chunkIndex).padStart(5, '0')}`);
+    await fs.promises.writeFile(chunkPath, chunkBuffer);
+
+    const existingChunks = await fs.promises.readdir(chunkDir);
+    if (existingChunks.length < totalChunks) {
+      return { completed: false, receivedChunks: existingChunks.length };
+    }
+
+    // Verify contiguous chunks 0..totalChunks-1
+    const parts: Buffer[] = [];
+    let totalSize = 0;
+    try {
+      for (let i = 0; i < totalChunks; i += 1) {
+        const partPath = path.join(chunkDir, `chunk_${String(i).padStart(5, '0')}`);
+        if (!fs.existsSync(partPath)) {
+          return { completed: false, receivedChunks: existingChunks.length };
+        }
+        const buf = await fs.promises.readFile(partPath);
+        totalSize += buf.length;
+        if (totalSize > MAX_FILE_SIZE_BYTES) {
+          throw new BadRequestException('File size exceeds the 25 MB limit');
+        }
+        parts.push(buf);
+      }
+
+      const assembled = Buffer.concat(parts);
+      const saved = await this.saveFile(organizationId, {
+        originalname: fileName,
+        mimetype: mimeType || 'application/octet-stream',
+        size: assembled.length,
+        buffer: assembled,
+      });
+
+      return { completed: true, receivedChunks: totalChunks, file: saved };
+    } finally {
+      await fs.promises.rm(chunkDir, { recursive: true, force: true }).catch(() => null);
+    }
+  }
+
+  /**
    * Opens a readable stream or reads file bytes for an existing storage key.
    */
   async readFile(storageKey: string): Promise<Buffer> {

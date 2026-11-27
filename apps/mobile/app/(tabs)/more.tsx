@@ -14,7 +14,6 @@ import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { AvatarCircle } from '../../src/components/ui/AvatarCircle';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
 import { useAuthStore } from '../../src/stores/auth.store';
-import { ENV } from '../../src/constants/env';
 
 interface MenuItemProps {
   icon: React.ReactNode;
@@ -52,25 +51,29 @@ const MenuItem: React.FC<MenuItemProps> = ({
 
 export default function MoreScreen() {
   const router = useRouter();
-  const { user, organization, logout } = useAuthStore();
+  const { user, organization, isAuthenticated, isGuest, logout } = useAuthStore();
 
   const handleLogout = () => {
-    Alert.alert('Log Out', 'Are you sure you want to log out of LexMate?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          router.replace('/');
+    Alert.alert(
+      'Log Out',
+      'Cached cloud data will be cleared, while any unsynced offline changes remain safely stored locally.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Log Out',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+            router.replace('/');
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
-  const displayName = user?.name || 'Adv. Sharma';
-  const orgName = organization?.name || 'Sharma & Partners Legal';
-  const userRole = user?.role || 'LAWYER';
+  const displayName = user?.name || (isGuest ? 'Offline Advocate' : 'Adv. Sharma');
+  const orgName = organization?.name || (isGuest ? 'Local Mobile Practice' : 'LexMate Practice');
+  const userRole = isGuest ? 'GUEST · OFFLINE' : user?.role || 'LAWYER';
   const initials = displayName
     .split(' ')
     .map((w) => w[0])
@@ -85,7 +88,6 @@ export default function MoreScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>More</Text>
         </View>
@@ -108,7 +110,7 @@ export default function MoreScreen() {
           <MenuItem
             icon={<Ionicons name="document-text-outline" size={20} color={COLORS.blue} />}
             title="Documents"
-            subtitle="Case files, court orders & pleadings"
+            subtitle="Case files, court orders & offline file vault"
             onPress={() => router.push('/documents')}
           />
           <MenuItem
@@ -138,37 +140,26 @@ export default function MoreScreen() {
           />
         </View>
 
-        {/* System & Connection Section */}
-        <Text style={styles.sectionHeader}>SYSTEM & PRACTICE SETTINGS</Text>
-        <View style={styles.menuGroup}>
-          <MenuItem
-            icon={<Ionicons name="business-outline" size={20} color={COLORS.primary} />}
-            title="Organization Profile"
-            subtitle={orgName}
-            onPress={() =>
-              Alert.alert('Organization', `Active Organization:\n${orgName}\nRole: ${userRole}`)
-            }
-          />
-          <MenuItem
-            icon={<Ionicons name="wifi-outline" size={20} color={COLORS.green} />}
-            title="API Backend Status"
-            subtitle={`Connected: ${ENV.apiUrl}`}
-            badge={<StatusBadge label="ONLINE" variant="ONGOING" />}
-            onPress={() =>
-              Alert.alert('API Connection', `API Base URL:\n${ENV.apiUrl}\nStatus: Online (200 OK)`)
-            }
-          />
-        </View>
-
-        {/* Logout Button */}
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogout}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
-          <Text style={styles.logoutText}>Log Out of Account</Text>
-        </TouchableOpacity>
+        {/* Sign In (Guest) or Logout (Authenticated) */}
+        {isAuthenticated ? (
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={handleLogout}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
+            <Text style={styles.logoutText}>Log Out of Account</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={styles.signInButton}
+            onPress={() => router.push('/(auth)/login')}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="cloud-done-outline" size={18} color={COLORS.primary} />
+            <Text style={styles.signInText}>Sign In / Register to Sync Cloud</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -299,5 +290,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: COLORS.red,
+  },
+  signInButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.blue,
+    paddingVertical: SPACING.md,
+    gap: SPACING.xs,
+    marginTop: SPACING.sm,
+  },
+  signInText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.primary,
   },
 });

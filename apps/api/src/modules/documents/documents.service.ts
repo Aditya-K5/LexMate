@@ -12,6 +12,7 @@ import { DocumentStorageService } from './document-storage.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { QueryDocumentsDto } from './dto/query-documents.dto';
+import { UploadChunkDto } from './dto/upload-chunk.dto';
 
 const DOCUMENT_INCLUDE = {
   case: { select: { id: true, title: true, caseNumber: true } },
@@ -111,7 +112,57 @@ export class DocumentsService {
     }
 
     const stored = await this.storage.saveFile(organizationId, file);
+    return this.persistUploadedDocument(organizationId, userId, stored, dto);
+  }
 
+  async uploadChunk(organizationId: string, userId: string, dto: UploadChunkDto) {
+    if (dto.caseId) {
+      await assertCaseInOrg(this.prisma, organizationId, dto.caseId);
+    }
+    if (dto.clientId) {
+      await assertClientInOrg(this.prisma, organizationId, dto.clientId);
+    }
+
+    const chunkResult = await this.storage.saveChunk({
+      organizationId,
+      uploadId: dto.uploadId,
+      chunkIndex: dto.chunkIndex,
+      totalChunks: dto.totalChunks,
+      dataBase64: dto.dataBase64,
+      fileName: dto.fileName,
+      mimeType: dto.mimeType,
+    });
+
+    if (!chunkResult.completed || !chunkResult.file) {
+      return {
+        completed: false,
+        receivedChunks: chunkResult.receivedChunks,
+        totalChunks: dto.totalChunks,
+      };
+    }
+
+    const document = await this.persistUploadedDocument(organizationId, userId, chunkResult.file, {
+      fileName: dto.fileName,
+      caseId: dto.caseId,
+      clientId: dto.clientId,
+      category: dto.category,
+      summary: dto.summary,
+    });
+
+    return {
+      completed: true,
+      receivedChunks: dto.totalChunks,
+      totalChunks: dto.totalChunks,
+      document,
+    };
+  }
+
+  private async persistUploadedDocument(
+    organizationId: string,
+    userId: string,
+    stored: { storageKey: string; fileName: string; fileSize: number; mimeType: string },
+    dto: Pick<CreateDocumentDto, 'caseId' | 'clientId' | 'fileName' | 'category' | 'summary'>,
+  ) {
     try {
       const created = await this.prisma.document.create({
         data: {
@@ -122,7 +173,9 @@ export class DocumentsService {
           fileSize: stored.fileSize,
           mimeType: stored.mimeType,
           storageKey: stored.storageKey,
-          category: dto.category?.trim() || (dto.caseId ? 'Case Files' : dto.clientId ? 'Client Docs' : 'Templates'),
+          category:
+            dto.category?.trim() ||
+            (dto.caseId ? 'Case Files' : dto.clientId ? 'Client Docs' : 'Templates'),
           summary: dto.summary?.trim() || null,
         },
         include: DOCUMENT_INCLUDE,

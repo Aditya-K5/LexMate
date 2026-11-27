@@ -14,6 +14,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
+import { localDb } from '../../src/lib/local-storage';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { FilterPills } from '../../src/components/ui/FilterPills';
@@ -79,25 +81,54 @@ export default function DocumentsScreen() {
 
   const handleDownloadAndShare = async (doc: DocumentItem) => {
     try {
+      // 1. Check cached or pending local file on device first (works offline)
+      if (doc.localUri && Platform.OS !== 'web') {
+        const localInfo = await FileSystem.getInfoAsync(doc.localUri);
+        if (localInfo.exists && !localInfo.isDirectory) {
+          if (await Sharing.isAvailableAsync()) {
+            await Sharing.shareAsync(doc.localUri, { mimeType: doc.mimeType });
+          } else {
+            Alert.alert('Stored Locally', `Saved on device at ${doc.localUri}`);
+          }
+          return;
+        }
+      }
+
       const detail = await documentsService.get(doc.id);
+      if (detail.localUri && Platform.OS !== 'web') {
+        const localInfo = await FileSystem.getInfoAsync(detail.localUri);
+        if (localInfo.exists && !localInfo.isDirectory) {
+          if (await Sharing.isAvailableAsync()) {
+            await Sharing.shareAsync(detail.localUri, { mimeType: doc.mimeType });
+          }
+          return;
+        }
+      }
+
       if (!detail.downloadToken) {
-        Alert.alert('Download Unavailable', 'Could not generate a download link.');
+        Alert.alert(
+          'Offline / Not Cached',
+          'Connect to the internet and sign in to download this cloud file to your device.',
+        );
         return;
       }
 
       const url = documentsService.getDownloadUrl(doc.id, detail.downloadToken);
-      const targetUri = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory}${doc.fileName}`;
+      const docsDir = await localDb.getDocsDir();
+      const safeName = doc.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const targetUri = `${docsDir}${doc.id}_${safeName}`;
       const result = await FileSystem.downloadAsync(url, targetUri);
+      await documentsService.cacheDownloadedUri(doc.id, result.uri);
 
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(result.uri, { mimeType: doc.mimeType });
       } else {
-        Alert.alert('Downloaded', `Saved to ${result.uri}`);
+        Alert.alert('Downloaded', `Cached locally at ${result.uri}`);
       }
     } catch (err) {
       Alert.alert(
         'Download Failed',
-        err instanceof Error ? err.message : 'Unable to download document',
+        err instanceof Error ? err.message : 'Unable to open or download document',
       );
     }
   };

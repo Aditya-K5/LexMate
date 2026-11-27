@@ -1,14 +1,26 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../src/lib/query-client';
 import { useAuthStore } from '../src/stores/auth.store';
+import { syncEngine } from '../src/lib/sync-engine';
 
 export default function RootLayout() {
   useEffect(() => {
-    useAuthStore.getState().initializeAuth();
+    void useAuthStore.getState().initializeAuth();
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncEngine.syncNow();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
   }, []);
 
   return (

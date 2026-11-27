@@ -1,4 +1,5 @@
 import { apiClient } from '../lib/api-client';
+import { useAuthStore } from '../stores/auth.store';
 
 export interface OrgUserItem {
   id: string;
@@ -9,5 +10,26 @@ export interface OrgUserItem {
 }
 
 export const usersService = {
-  list: () => apiClient.get<OrgUserItem[]>('/users'),
+  list: async (): Promise<OrgUserItem[]> => {
+    const { isAuthenticated, user } = useAuthStore.getState();
+    if (isAuthenticated) {
+      try {
+        return await apiClient.get<OrgUserItem[]>('/users');
+      } catch {
+        // Fall back to current profile offline
+      }
+    }
+    if (user) {
+      return [
+        {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          isActive: user.isActive,
+        },
+      ];
+    }
+    return [];
+  },
 };
