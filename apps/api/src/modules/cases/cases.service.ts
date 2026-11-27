@@ -8,6 +8,7 @@ import {
 import { CaseStatus, Prisma, TimelineEventType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateCaseDto } from './dto/create-case.dto';
+import { CreateTimelineEventDto } from './dto/create-timeline-event.dto';
 import { UpdateCaseDto } from './dto/update-case.dto';
 import { QueryCasesDto } from './dto/query-cases.dto';
 
@@ -255,6 +256,42 @@ export class CasesService {
     } catch (error) {
       throw this.mapPrismaError(error);
     }
+  }
+
+  async addTimelineEvent(
+    organizationId: string,
+    userId: string,
+    caseId: string,
+    dto: CreateTimelineEventDto,
+  ) {
+    const existing = await this.prisma.case.findUnique({ where: { id: caseId } });
+    if (!existing) {
+      throw new NotFoundException('Case not found');
+    }
+    if (existing.organizationId !== organizationId) {
+      throw new ForbiddenException(
+        'Access denied: You cannot add timeline events to a case in another organization',
+      );
+    }
+
+    const created = await this.prisma.timelineEvent.create({
+      data: {
+        organizationId,
+        caseId,
+        title: dto.title.trim(),
+        description: dto.description?.trim() || null,
+        date: dto.date ? new Date(dto.date) : new Date(),
+        type: dto.type ?? TimelineEventType.NOTE,
+      },
+    });
+
+    await this.recordAudit(organizationId, userId, 'CASE_TIMELINE_ADDED', created.id, {
+      caseId,
+      title: created.title,
+      type: created.type,
+    });
+
+    return created;
   }
 
   /**

@@ -264,8 +264,48 @@ export const casesService = {
               );
             }
           });
+          remote.timelineEvents.forEach((ev) => {
+            if (!db.timelineEvents[ev.id]) {
+              db.timelineEvents[ev.id] = {
+                id: ev.id,
+                caseId: remote.id,
+                title: ev.title,
+                description: ev.description ?? null,
+                date: ev.date,
+                type: ev.type,
+              };
+            }
+          });
         });
-        return remote;
+
+        // Merge any unsynced local child records (loc_*) so just-created offline items appear immediately
+        const liveDb = await localDb.load();
+        const pendingEvents = Object.values(liveDb.timelineEvents)
+          .filter((ev) => ev.id.startsWith('loc_') && ev.caseId === remote.id)
+          .map((ev) => ({
+            id: ev.id,
+            title: ev.title,
+            description: ev.description ?? null,
+            date: ev.date,
+            type: ev.type,
+          }));
+        const pendingTasks = Object.values(liveDb.tasks)
+          .filter((t) => t.id.startsWith('loc_') && t.caseId === remote.id)
+          .map((t) => ({
+            id: t.id,
+            title: t.title,
+            description: t.description ?? null,
+            dueDate: t.dueDate ?? null,
+            priority: t.priority,
+            status: t.status,
+            createdAt: t.createdAt,
+          }));
+
+        return {
+          ...remote,
+          timelineEvents: [...pendingEvents, ...(remote.timelineEvents ?? [])],
+          tasks: [...pendingTasks, ...(remote.tasks ?? [])],
+        };
       } catch {
         // Fall back to local
       }
@@ -374,6 +414,56 @@ export const casesService = {
     });
 
     return updated;
+  },
+
+  addTimelineEvent: async (
+    caseId: string,
+    payload: {
+      title: string;
+      description?: string;
+      date?: string;
+      type?: CaseTimelineEvent['type'];
+    },
+  ): Promise<CaseTimelineEvent> => {
+    const localId = `loc_tl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const isoDate = payload.date || new Date().toISOString();
+    const type = payload.type ?? 'NOTE';
+    const title = payload.title.trim();
+    const description = payload.description?.trim() || null;
+
+    const resolvedCaseId = await localDb.update((db) => {
+      const targetCaseId = localDb.resolveId(db, caseId) ?? caseId;
+      db.timelineEvents[localId] = {
+        id: localId,
+        caseId: targetCaseId,
+        title,
+        description,
+        date: isoDate,
+        type,
+      };
+      return targetCaseId;
+    });
+
+    await syncEngine.enqueue({
+      entityType: 'timeline',
+      operation: 'CREATE',
+      localId,
+      payload: {
+        caseId: resolvedCaseId,
+        title,
+        description: description ?? undefined,
+        date: isoDate,
+        type,
+      },
+    });
+
+    return {
+      id: localId,
+      title,
+      description,
+      date: isoDate,
+      type,
+    };
   },
 };
 

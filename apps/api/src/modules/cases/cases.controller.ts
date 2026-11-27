@@ -14,6 +14,7 @@ import {
 import { Permission } from '@lexmate/types';
 import { CasesService } from './cases.service';
 import { CreateCaseDto } from './dto/create-case.dto';
+import { CreateTimelineEventDto } from './dto/create-timeline-event.dto';
 import { UpdateCaseDto } from './dto/update-case.dto';
 import { QueryCasesDto } from './dto/query-cases.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -69,6 +70,18 @@ export class CasesController {
     @Body() dto: UpdateCaseDto,
   ) {
     return this.casesService.update(organizationId, userId, id, dto);
+  }
+
+  @RequirePermissions(Permission.CASE_UPDATE)
+  @Post(':id/timeline')
+  @HttpCode(HttpStatus.CREATED)
+  async addTimelineEvent(
+    @CurrentTenant() organizationId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+    @Body() dto: CreateTimelineEventDto,
+  ) {
+    return this.casesService.addTimelineEvent(organizationId, userId, id, dto);
   }
 }
 

@@ -8,6 +8,8 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
+  Modal,
+  Pressable,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,10 +21,12 @@ import { SegmentedTabs } from '../../src/components/ui/SegmentedTabs';
 import { DocumentCard } from '../../src/components/ui/DocumentCard';
 import { ScheduleCard } from '../../src/components/ui/ScheduleCard';
 import { AppButton } from '../../src/components/ui/AppButton';
+import { AppTextInput } from '../../src/components/ui/AppTextInput';
 import {
   casesService,
   CaseDetail,
   CaseTask,
+  CaseTimelineEvent,
   formatCaseCurrency,
   formatCaseDate,
   caseStatusLabel,
@@ -84,6 +88,12 @@ export default function CaseDetailsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [timelineModalVisible, setTimelineModalVisible] = useState(false);
+  const [tlTitle, setTlTitle] = useState('');
+  const [tlDesc, setTlDesc] = useState('');
+  const [tlDate, setTlDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [tlType, setTlType] = useState<CaseTimelineEvent['type']>('NOTE');
+  const [savingTimeline, setSavingTimeline] = useState(false);
 
   const loadCase = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
@@ -160,6 +170,56 @@ export default function CaseDetailsScreen() {
       router.push(`/documents/new?caseId=${caseData.id}&clientId=${caseData.clientId}`);
     } else {
       router.push('/documents/new');
+    }
+  };
+
+  const handleAddTask = () => {
+    if (caseData) {
+      router.push(`/tasks/new?caseId=${caseData.id}`);
+    } else {
+      router.push('/tasks/new');
+    }
+  };
+
+  const openTimelineModal = () => {
+    setTlTitle('');
+    setTlDesc('');
+    setTlDate(new Date().toISOString().slice(0, 10));
+    setTlType('NOTE');
+    setTimelineModalVisible(true);
+  };
+
+  const handleSaveTimeline = async () => {
+    if (!caseData) return;
+    if (tlTitle.trim().length < 2) {
+      Alert.alert('Title Required', 'Please enter a timeline title (at least 2 characters).');
+      return;
+    }
+
+    setSavingTimeline(true);
+    try {
+      const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(tlDate.trim())
+        ? new Date(`${tlDate.trim()}T09:00:00.000Z`).toISOString()
+        : new Date().toISOString();
+      const created = await casesService.addTimelineEvent(caseData.id, {
+        title: tlTitle.trim(),
+        description: tlDesc.trim() || undefined,
+        date: parsedDate,
+        type: tlType,
+      });
+      setCaseData((prev) =>
+        prev
+          ? {
+              ...prev,
+              timelineEvents: [created, ...prev.timelineEvents],
+            }
+          : prev,
+      );
+      setTimelineModalVisible(false);
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Unable to save timeline event');
+    } finally {
+      setSavingTimeline(false);
     }
   };
 
@@ -493,12 +553,86 @@ export default function CaseDetailsScreen() {
 
         {/* Bottom CTA Button */}
         <View style={styles.footerContainer}>
-          <AppButton
-            title="Add Document"
-            onPress={handleAddDocument}
-            variant="primary"
-          />
+          {activeTab === 'Timeline' ? (
+            <AppButton title="Add Timeline" onPress={openTimelineModal} variant="primary" />
+          ) : activeTab === 'Tasks' ? (
+            <AppButton title="Add Tasks" onPress={handleAddTask} variant="primary" />
+          ) : (
+            <AppButton title="Add Document" onPress={handleAddDocument} variant="primary" />
+          )}
         </View>
+
+        {/* Add Timeline Event Modal */}
+        <Modal
+          visible={timelineModalVisible}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => setTimelineModalVisible(false)}
+        >
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setTimelineModalVisible(false)}
+          >
+            <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Add Timeline Event</Text>
+                <TouchableOpacity onPress={() => setTimelineModalVisible(false)}>
+                  <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.modalFieldLabel}>Event Type</Text>
+              <View style={styles.typeChipRow}>
+                {(['NOTE', 'FILING', 'ORDER', 'MEETING', 'HEARING'] as const).map((t) => {
+                  const selected = tlType === t;
+                  return (
+                    <TouchableOpacity
+                      key={t}
+                      style={[styles.typeChip, selected && styles.typeChipSelected]}
+                      onPress={() => setTlType(t)}
+                    >
+                      <Text
+                        style={[styles.typeChipText, selected && styles.typeChipTextSelected]}
+                      >
+                        {t}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <AppTextInput
+                label="Title"
+                placeholder="e.g. Written Statement Filed"
+                value={tlTitle}
+                onChangeText={setTlTitle}
+              />
+
+              <AppTextInput
+                label="Date (YYYY-MM-DD)"
+                placeholder="YYYY-MM-DD"
+                value={tlDate}
+                onChangeText={setTlDate}
+              />
+
+              <AppTextInput
+                label="Notes (optional)"
+                placeholder="Summary or next steps..."
+                value={tlDesc}
+                onChangeText={setTlDesc}
+                multiline
+                numberOfLines={2}
+              />
+
+              <AppButton
+                title="Save Timeline Event"
+                onPress={() => void handleSaveTimeline()}
+                loading={savingTimeline}
+              />
+            </Pressable>
+          </Pressable>
+        </Modal>
       </View>
     </SafeAreaView>
   );
@@ -681,4 +815,53 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
   },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.lg,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.md,
+  },
+  modalTitle: { fontSize: 17, fontWeight: '800', color: COLORS.textPrimary },
+  modalFieldLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.xs,
+  },
+  typeChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  typeChip: {
+    paddingHorizontal: SPACING.sm + 2,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.background,
+  },
+  typeChipSelected: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  typeChipText: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },
+  typeChipTextSelected: { color: COLORS.textInverse },
 });

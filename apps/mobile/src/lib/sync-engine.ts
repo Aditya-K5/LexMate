@@ -30,6 +30,7 @@ const FILE_CHUNK_RAW_BYTES = 192 * 1024; // 192 KB raw bytes -> ~256 KB base64 p
 const ENTITY_ORDER: Record<SyncEntityType, number> = {
   client: 1,
   case: 2,
+  timeline: 3,
   hearing: 3,
   task: 4,
   payment: 5,
@@ -277,6 +278,36 @@ class SyncEngine {
           const updated = await apiClient.patch<CaseListItem>(`/cases/${targetId}`, payload);
           await localDb.update((liveDb) => {
             liveDb.cases[updated.id] = toStoredCase(updated, liveDb.defaultOrgId);
+          });
+        }
+        break;
+      }
+
+      case 'timeline': {
+        const targetCaseId = typeof payload.caseId === 'string' ? payload.caseId : undefined;
+        if (item.operation === 'CREATE' && targetCaseId && !targetCaseId.startsWith('loc_')) {
+          const created = await apiClient.post<{
+            id: string;
+            title: string;
+            description?: string | null;
+            date: string;
+            type: 'HEARING' | 'FILING' | 'ORDER' | 'MEETING' | 'NOTE';
+          }>(`/cases/${targetCaseId}/timeline`, {
+            title: payload.title,
+            description: payload.description,
+            date: payload.date,
+            type: payload.type,
+          });
+          await localDb.update((liveDb) => {
+            localDb.remapLocalId(liveDb, 'timeline', item.localId, created.id);
+            liveDb.timelineEvents[created.id] = {
+              id: created.id,
+              caseId: targetCaseId,
+              title: created.title,
+              description: created.description ?? null,
+              date: created.date,
+              type: created.type,
+            };
           });
         }
         break;

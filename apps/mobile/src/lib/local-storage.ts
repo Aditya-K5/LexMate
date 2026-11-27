@@ -28,6 +28,7 @@ export type SyncEntityType =
   | 'task'
   | 'payment'
   | 'document'
+  | 'timeline'
   | 'notification';
 
 export type SyncOperation =
@@ -171,6 +172,15 @@ export interface StoredNotification {
   createdAt: string;
 }
 
+export interface StoredTimelineEvent {
+  id: string;
+  caseId: string;
+  title: string;
+  description?: string | null;
+  date: string;
+  type: 'HEARING' | 'FILING' | 'ORDER' | 'MEETING' | 'NOTE';
+}
+
 export interface LocalDatabase {
   version: number;
   defaultOrgId: string;
@@ -182,6 +192,7 @@ export interface LocalDatabase {
   payments: Record<string, StoredPayment>;
   documents: Record<string, StoredDocument>;
   notifications: Record<string, StoredNotification>;
+  timelineEvents: Record<string, StoredTimelineEvent>;
   outbox: OutboxItem[];
   idMap: Record<string, string>;
 }
@@ -215,6 +226,7 @@ const createEmptyDb = (): LocalDatabase => ({
   payments: {},
   documents: {},
   notifications: {},
+  timelineEvents: {},
   outbox: [],
   idMap: {},
 });
@@ -271,6 +283,7 @@ class LocalDatabaseManager {
           payments: decoded.payments ?? {},
           documents: decoded.documents ?? {},
           notifications: decoded.notifications ?? {},
+          timelineEvents: decoded.timelineEvents ?? {},
           outbox: Array.isArray(decoded.outbox) ? decoded.outbox : [],
           idMap: decoded.idMap ?? {},
         };
@@ -451,6 +464,15 @@ class LocalDatabaseManager {
       Object.values(db.documents).forEach((d) => {
         if (d.caseId === localId) d.caseId = remoteId;
       });
+      Object.values(db.timelineEvents).forEach((ev) => {
+        if (ev.caseId === localId) ev.caseId = remoteId;
+      });
+    } else if (entityType === 'timeline') {
+      const rec = db.timelineEvents[localId];
+      if (rec) {
+        delete db.timelineEvents[localId];
+        db.timelineEvents[remoteId] = { ...rec, id: remoteId };
+      }
     } else if (entityType === 'hearing') {
       const rec = db.hearings[localId];
       if (rec) {
@@ -684,6 +706,7 @@ class LocalDatabaseManager {
       db.payments = keepLocal(db.payments);
       db.documents = keepLocal(db.documents);
       db.notifications = keepLocal(db.notifications);
+      db.timelineEvents = keepLocal(db.timelineEvents);
       db.lastSyncedAt = null;
       db.defaultOrgId = 'local_org';
     });

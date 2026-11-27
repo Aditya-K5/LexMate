@@ -235,14 +235,28 @@ export function hydrateCaseDetail(db: LocalDatabase, c: StoredCase): CaseDetail 
   const totalFee = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
   const paid = payments.reduce((sum, p) => sum + (p.paidAmount || 0), 0);
 
+  const storedEvents = Object.values(db.timelineEvents)
+    .filter((ev) => ev.caseId === c.id)
+    .map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      description: ev.description ?? null,
+      date: ev.date,
+      type: ev.type,
+    }));
+
   const timelineEvents: CaseTimelineEvent[] = [
-    {
-      id: `tl_case_${c.id}`,
-      title: 'Case Registered',
-      description: `${c.caseType} · ${c.court}`,
-      date: c.createdAt,
-      type: 'NOTE' as const,
-    },
+    ...(storedEvents.length === 0
+      ? [
+          {
+            id: `tl_case_${c.id}`,
+            title: 'Case Registered',
+            description: `${c.caseType} · ${c.court}`,
+            date: c.createdAt,
+            type: 'NOTE' as const,
+          },
+        ]
+      : storedEvents),
     ...documents.map((d) => ({
       id: `tl_doc_${d.id}`,
       title: `Document uploaded: ${d.fileName}`,
