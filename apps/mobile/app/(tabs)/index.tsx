@@ -153,10 +153,9 @@ export default function DashboardScreen() {
         <View style={styles.header}>
           <View style={styles.profileRow}>
             <AvatarCircle initials={initials} imageUri={user?.avatarUrl} size={44} />
-            <View style={styles.greetingContainer}>
-              <Text style={styles.greetingText}>Practice Overview,</Text>
-              <Text style={styles.userNameText}>{displayName}</Text>
-            </View>
+            <Text style={styles.userNameText} numberOfLines={1}>
+              {displayName}
+            </Text>
           </View>
 
           <TouchableOpacity
@@ -303,10 +302,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: SPACING.sm,
   },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  greetingContainer: { justifyContent: 'center' },
-  greetingText: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 2 },
-  userNameText: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  profileRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    marginRight: SPACING.sm,
+  },
+  userNameText: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    includeFontPadding: false,
+  },
   bellButton: {
     width: 40,
     height: 40,

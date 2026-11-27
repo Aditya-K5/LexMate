@@ -50,11 +50,9 @@ const MenuItem: React.FC<MenuItemProps> = ({
 
 export default function MoreScreen() {
   const router = useRouter();
-  const { user, organization, isGuest } = useAuthStore();
+  const { user, isGuest } = useAuthStore();
 
   const displayName = user?.name || (isGuest ? 'Offline Advocate' : 'Adv. Sharma');
-  const orgName = organization?.name || (isGuest ? 'Local Mobile Practice' : 'LexMate Practice');
-  const userRole = isGuest ? 'GUEST · OFFLINE' : user?.role || 'LAWYER';
   const initials =
     displayName
       .trim()
@@ -84,11 +82,9 @@ export default function MoreScreen() {
         >
           <AvatarCircle initials={initials} imageUri={user?.avatarUrl} size={54} />
           <View style={styles.profileText}>
-            <Text style={styles.profileName}>{displayName}</Text>
-            <Text style={styles.profileOrg}>{orgName}</Text>
-            <View style={styles.roleBadge}>
-              <Text style={styles.roleText}>{userRole}</Text>
-            </View>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {displayName}
+            </Text>
           </View>
           <Ionicons name="create-outline" size={18} color={COLORS.textMuted} />
         </TouchableOpacity>
@@ -178,29 +174,13 @@ const styles = StyleSheet.create({
   profileText: {
     marginLeft: SPACING.md,
     flex: 1,
+    justifyContent: 'center',
   },
   profileName: {
     fontSize: 16,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    marginBottom: 2,
-  },
-  profileOrg: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginBottom: 4,
-  },
-  roleBadge: {
-    backgroundColor: COLORS.surfaceSubtle,
-    alignSelf: 'flex-start',
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 2,
-    borderRadius: RADIUS.xs,
-  },
-  roleText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
+    includeFontPadding: false,
   },
   sectionHeader: {
     fontSize: 11,

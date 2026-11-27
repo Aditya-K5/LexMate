@@ -22,7 +22,7 @@ import { useAuthStore } from '../../src/stores/auth.store';
 
 export default function EditProfileScreen() {
   const router = useRouter();
-  const { user, organization, isGuest, updateProfile } = useAuthStore();
+  const { user, isGuest, updateProfile } = useAuthStore();
 
   const [name, setName] = useState(user?.name || (isGuest ? 'Offline Advocate' : ''));
   const [avatarUri, setAvatarUri] = useState<string | null>(user?.avatarUrl ?? null);
@@ -201,18 +201,6 @@ export default function EditProfileScreen() {
               <Text style={styles.infoLabel}>Email</Text>
               <Text style={styles.infoValue}>{user?.email ?? 'offline@lexmate.local'}</Text>
             </View>
-            <View style={[styles.infoRow, styles.infoBorder]}>
-              <Text style={styles.infoLabel}>Practice</Text>
-              <Text style={styles.infoValue}>
-                {organization?.name ?? 'Local Mobile Practice'}
-              </Text>
-            </View>
-            <View style={[styles.infoRow, styles.infoBorder]}>
-              <Text style={styles.infoLabel}>Role</Text>
-              <Text style={styles.infoValue}>
-                {isGuest ? 'GUEST · OFFLINE' : user?.role ?? 'LAWYER'}
-              </Text>
-            </View>
           </View>
 
           <AppButton
@@ -290,10 +278,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
-  },
-  infoBorder: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceSubtle,
   },
   infoLabel: {
     fontSize: 13,
