@@ -5,6 +5,7 @@ import { hydrateDocumentItem, toStoredDocument } from '../lib/local-hydrator';
 import { syncEngine } from '../lib/sync-engine';
 import { apiClient, buildApiUrl, Paginated, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
+import { buildJpegPdfBase64 } from '../utils/image-pdf';
 
 export interface DocumentItem {
   id: string;
@@ -331,6 +332,53 @@ export const documentsService = {
       }
     });
     await localDb.enforceDocCacheBudget();
+  },
+
+  /**
+   * Assembles one or more captured JPEG photos into a multi-page PDF file in app storage.
+   */
+  createPdfFromPhotos: async (
+    photos: { uri: string; base64?: string | null; width?: number; height?: number }[],
+    desiredName: string,
+  ): Promise<{ uri: string; name: string; mimeType: string; size: number }> => {
+    const pageInputs = await Promise.all(
+      photos.map(async (photo) => {
+        if (photo.base64) {
+          return { base64: photo.base64, width: photo.width, height: photo.height };
+        }
+        const b64 = await FileSystem.readAsStringAsync(photo.uri, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        return { base64: b64, width: photo.width, height: photo.height };
+      }),
+    );
+
+    const { base64: pdfBase64, size } = buildJpegPdfBase64(pageInputs);
+    const cleanBase = desiredName.replace(/\.(pdf|jpe?g|png|webp)$/i, '').trim() || `Scan_${Date.now()}`;
+    const fileName = `${cleanBase}.pdf`;
+
+    if (Platform.OS === 'web') {
+      return {
+        uri: `data:application/pdf;base64,${pdfBase64}`,
+        name: fileName,
+        mimeType: 'application/pdf',
+        size,
+      };
+    }
+
+    const baseDir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? '';
+    const safeFile = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const outUri = `${baseDir}scan_${Date.now()}_${safeFile}`;
+    await FileSystem.writeAsStringAsync(outUri, pdfBase64, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+
+    return {
+      uri: outUri,
+      name: fileName,
+      mimeType: 'application/pdf',
+      size,
+    };
   },
 
   getDownloadUrl: (documentId: string, token: string) =>

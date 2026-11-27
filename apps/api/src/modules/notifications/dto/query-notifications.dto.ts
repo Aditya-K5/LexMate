@@ -4,8 +4,6 @@ import { NotificationType } from '@prisma/client';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 export class QueryNotificationsDto extends PaginationQueryDto {
-  override limit?: number = 30;
-
   @IsOptional()
   @IsEnum(NotificationType)
   type?: NotificationType;

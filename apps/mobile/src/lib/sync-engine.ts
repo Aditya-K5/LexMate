@@ -105,6 +105,16 @@ class SyncEngine {
       localDb.enqueueOutbox(db, item);
     });
     await this.refreshStatus();
+
+    try {
+      const rawPrefs = await SecureStorage.getItem('lexmate_user_settings');
+      if (rawPrefs && (JSON.parse(rawPrefs) as { autoSync?: boolean }).autoSync === false) {
+        return;
+      }
+    } catch {
+      // Ignore preference read errors and proceed with default auto-sync
+    }
+
     // Fire background chunked sync if signed in
     void this.syncNow();
   }

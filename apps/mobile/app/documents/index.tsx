@@ -246,8 +246,16 @@ export default function DocumentsScreen() {
                 />
               </TouchableOpacity>
               <TouchableOpacity
+                onPress={() => router.push('/documents/new?capture=camera')}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityLabel="Scan with Camera"
+              >
+                <Ionicons name="camera-outline" size={22} color={COLORS.primary} />
+              </TouchableOpacity>
+              <TouchableOpacity
                 onPress={() => router.push('/documents/new')}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityLabel="Upload Document"
               >
                 <Ionicons name="cloud-upload-outline" size={22} color={COLORS.primary} />
               </TouchableOpacity>

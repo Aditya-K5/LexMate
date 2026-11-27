@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -16,13 +16,14 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
-import { apiClient } from '../../src/lib/api-client';
+import { localDb } from '../../src/lib/local-storage';
+import { formatCaseCurrency, formatCaseDate } from '../../src/services/cases.service';
 
 const SUGGESTIONS = [
-  'Summarize the latest hearing in this case',
-  'Find all documents mentioning Section 138',
-  'What are the next steps in this case?',
-  'Draft a reply to the opposing party',
+  'Summarize my active cases',
+  'What are my upcoming hearings?',
+  'Show open tasks and deadlines',
+  'What fees or invoices are pending?',
 ];
 
 interface ChatMessage {
@@ -36,10 +37,95 @@ export default function AiScreen() {
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+
+  const buildLocalPracticeReply = async (queryText: string): Promise<string> => {
+    const db = await localDb.load();
+    const q = queryText.toLowerCase();
+    const cases = Object.values(db.cases);
+    const hearings = Object.values(db.hearings).sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+    );
+    const tasks = Object.values(db.tasks);
+    const payments = Object.values(db.payments);
+    const docs = Object.values(db.documents);
+
+    const matchingDocs = docs.filter(
+      (d) =>
+        d.fileName.toLowerCase().includes(q) ||
+        (d.summary ?? '').toLowerCase().includes(q) ||
+        (d.category ?? '').toLowerCase().includes(q),
+    );
+    const matchingCases = cases.filter(
+      (c) =>
+        c.title.toLowerCase().includes(q) ||
+        c.caseNumber.toLowerCase().includes(q) ||
+        c.court.toLowerCase().includes(q),
+    );
+
+    if (q.includes('hearing') || q.includes('schedule') || q.includes('court')) {
+      const scheduled = hearings.filter((h) => h.status === 'SCHEDULED').slice(0, 5);
+      if (scheduled.length === 0) {
+        return `You have ${hearings.length} recorded hearing(s) and no upcoming scheduled hearings in local cache.`;
+      }
+      const lines = scheduled.map(
+        (h) => `• ${h.title} — ${formatCaseDate(h.date)} (${h.court})`,
+      );
+      return `Upcoming Scheduled Hearings (${scheduled.length}):\n\n${lines.join('\n')}`;
+    }
+
+    if (q.includes('task') || q.includes('deadline') || q.includes('todo')) {
+      const openTasks = tasks.filter(
+        (t) => t.status === 'PENDING' || t.status === 'IN_PROGRESS',
+      );
+      if (openTasks.length === 0) {
+        return 'No pending or in-progress tasks are currently saved on your device.';
+      }
+      const lines = openTasks.slice(0, 6).map(
+        (t) => `• [${t.priority}] ${t.title}${t.dueDate ? ` (Due ${formatCaseDate(t.dueDate)})` : ''}`,
+      );
+      return `Open Tasks & Deadlines (${openTasks.length}):\n\n${lines.join('\n')}`;
+    }
+
+    if (q.includes('fee') || q.includes('payment') || q.includes('invoice') || q.includes('pending')) {
+      const total = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
+      const paid = payments.reduce((sum, p) => sum + (p.paidAmount || 0), 0);
+      const pending = Math.max(0, total - paid);
+      return `Billing Summary (${payments.length} invoices):\n• Total Billed: ${formatCaseCurrency(total)}\n• Collected: ${formatCaseCurrency(paid)}\n• Outstanding Pending: ${formatCaseCurrency(pending)}`;
+    }
+
+    if (q.includes('doc') || q.includes('file') || matchingDocs.length > 0) {
+      const targetDocs = matchingDocs.length > 0 ? matchingDocs : docs.slice(0, 5);
+      if (targetDocs.length === 0) {
+        return 'No matching documents found in your local vault yet.';
+      }
+      return `Documents (${targetDocs.length} matched):\n\n${targetDocs
+        .slice(0, 6)
+        .map((d) => `• ${d.fileName} (${d.category ?? 'File'})`)
+        .join('\n')}`;
+    }
+
+    if (matchingCases.length > 0) {
+      return `Matching Cases (${matchingCases.length}):\n\n${matchingCases
+        .slice(0, 5)
+        .map((c) => `• ${c.title} [${c.caseNumber}] — ${c.court} (${c.status})`)
+        .join('\n')}`;
+    }
+
+    const activeCases = cases.filter((c) => c.status === 'ACTIVE');
+    return `Practice Snapshot (${cases.length} cases, ${activeCases.length} active):\n• Scheduled Hearings: ${hearings.filter((h) => h.status === 'SCHEDULED').length}\n• Open Tasks: ${tasks.filter((t) => t.status === 'PENDING' || t.status === 'IN_PROGRESS').length}\n• Documents Cached: ${docs.length}${
+      activeCases.length > 0
+        ? `\n\nRecent Active Matters:\n${activeCases
+            .slice(0, 4)
+            .map((c) => `• ${c.title} (${c.caseNumber})`)
+            .join('\n')}`
+        : ''
+    }`;
+  };
 
   const handleSend = async (textToSend?: string) => {
     const q = (textToSend || prompt).trim();
-    if (!q) return;
+    if (!q || loading) return;
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
@@ -51,37 +137,20 @@ export default function AiScreen() {
     setMessages((prev) => [...prev, userMsg]);
     setPrompt('');
     setLoading(true);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
 
     try {
-      const res = await apiClient.post<{ answer?: string; text?: string; response?: string }>('/ai', {
-        prompt: q,
-      });
-      const aiReply =
-        res?.answer ||
-        res?.text ||
-        res?.response ||
-        `Based on your case records, here is the synthesis for "${q}":\n\n• Legal Precedents: Referenced under relevant IPC/Civil procedure sections.\n• Case Status: All relevant documents and witness affidavits have been indexed.\n• Recommended Action: File the compliance affidavit before the upcoming hearing on 24 Sep 2025.`;
-
+      const reply = await buildLocalPracticeReply(q);
       const aiMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         sender: 'ai',
-        text: aiReply,
+        text: reply,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, aiMsg]);
-    } catch {
-      // Fallback mock response for offline or dev mode
-      setTimeout(() => {
-        const aiMsg: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          sender: 'ai',
-          text: `LexMate AI Analysis for "${q}":\n\nIn Sharma vs Singh (Civil Suit 2024/00123), the next hearing is on 24 Sep 2025 for Evidence submission. Opposing counsel's written objections have been cataloged under case files.`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        };
-        setMessages((prev) => [...prev, aiMsg]);
-      }, 600);
     } finally {
       setLoading(false);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
     }
   };
 
@@ -112,6 +181,7 @@ export default function AiScreen() {
         />
 
         <ScrollView
+          ref={scrollRef}
           style={styles.scrollArea}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}

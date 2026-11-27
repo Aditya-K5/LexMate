@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { clientsService, ClientListItem } from '../services/clients.service';
 
 interface UseClientsResult {
@@ -9,7 +10,7 @@ interface UseClientsResult {
 }
 
 /**
- * Loads the organization's clients, used for case <-> client association.
+ * Loads the organization's clients on screen focus, used for case <-> client association.
  */
 export function useClients(): UseClientsResult {
   const [clients, setClients] = useState<ClientListItem[]>([]);
@@ -31,9 +32,11 @@ export function useClients(): UseClientsResult {
     }
   }, []);
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
 
   return { clients, isLoading, error, reload };
 }

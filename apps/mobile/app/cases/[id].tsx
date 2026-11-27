@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
@@ -114,9 +114,11 @@ export default function CaseDetailsScreen() {
     [id],
   );
 
-  useEffect(() => {
-    void loadCase();
-  }, [loadCase]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadCase();
+    }, [loadCase]),
+  );
 
   const handleRefresh = () => {
     setIsRefreshing(true);

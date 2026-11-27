@@ -51,17 +51,19 @@ export default function DashboardScreen() {
   const [upcomingTasks, setUpcomingTasks] = useState<TaskItem[]>([]);
 
   const fetchDashboardData = useCallback(async () => {
-    const todayStart = new Date();
-    todayStart.setUTCHours(0, 0, 0, 0);
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate(),
+    ).padStart(2, '0')}`;
+    const todayStart = new Date(`${todayIso}T00:00:00.000Z`);
     const inSevenDays = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const todayIso = todayStart.toISOString().slice(0, 10);
 
     try {
       const [calendarRes, tasksRes, paymentsRes, unreadRes] = await Promise.all([
         hearingsService
           .calendar({ fromDate: todayStart.toISOString(), toDate: inSevenDays.toISOString() })
           .catch(() => null),
-        tasksService.list({ limit: 20 }).catch(() => null),
+        tasksService.list({ limit: 50 }).catch(() => null),
         paymentsService.list({ limit: 5 }).catch(() => null),
         notificationsService.unreadCount().catch(() => null),
       ]);
@@ -107,9 +109,9 @@ export default function DashboardScreen() {
 
   const getInitials = (name?: string) => {
     if (!name) return 'AS';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`;
-    return parts[0].slice(0, 2).toUpperCase();
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return (parts[0]?.slice(0, 2) || 'AS').toUpperCase();
   };
 
   const displayName = user?.name || 'Advocate';

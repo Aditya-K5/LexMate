@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -51,35 +50,20 @@ const MenuItem: React.FC<MenuItemProps> = ({
 
 export default function MoreScreen() {
   const router = useRouter();
-  const { user, organization, isAuthenticated, isGuest, logout } = useAuthStore();
-
-  const handleLogout = () => {
-    Alert.alert(
-      'Log Out',
-      'Cached cloud data will be cleared, while any unsynced offline changes remain safely stored locally.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log Out',
-          style: 'destructive',
-          onPress: async () => {
-            await logout();
-            router.replace('/');
-          },
-        },
-      ],
-    );
-  };
+  const { user, organization, isGuest } = useAuthStore();
 
   const displayName = user?.name || (isGuest ? 'Offline Advocate' : 'Adv. Sharma');
   const orgName = organization?.name || (isGuest ? 'Local Mobile Practice' : 'LexMate Practice');
   const userRole = isGuest ? 'GUEST · OFFLINE' : user?.role || 'LAWYER';
-  const initials = displayName
-    .split(' ')
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const initials =
+    displayName
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'AS';
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -140,26 +124,16 @@ export default function MoreScreen() {
           />
         </View>
 
-        {/* Sign In (Guest) or Logout (Authenticated) */}
-        {isAuthenticated ? (
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={handleLogout}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
-            <Text style={styles.logoutText}>Log Out of Account</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={styles.signInButton}
-            onPress={() => router.push('/(auth)/login')}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="cloud-done-outline" size={18} color={COLORS.primary} />
-            <Text style={styles.signInText}>Sign In / Register to Sync Cloud</Text>
-          </TouchableOpacity>
-        )}
+        {/* Settings Navigation Button */}
+        <Text style={styles.sectionHeader}>PREFERENCES</Text>
+        <View style={styles.menuGroup}>
+          <MenuItem
+            icon={<Ionicons name="settings-outline" size={20} color={COLORS.primary} />}
+            title="Settings"
+            subtitle="Language, reminders, offline sync, about & account"
+            onPress={() => router.push('/settings')}
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -273,39 +247,5 @@ const styles = StyleSheet.create({
   menuSubtitle: {
     fontSize: 11,
     color: COLORS.textSecondary,
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.redLight,
-    paddingVertical: SPACING.md,
-    gap: SPACING.xs,
-    marginTop: SPACING.sm,
-  },
-  logoutText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.red,
-  },
-  signInButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.blue,
-    paddingVertical: SPACING.md,
-    gap: SPACING.xs,
-    marginTop: SPACING.sm,
-  },
-  signInText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.primary,
   },
 });

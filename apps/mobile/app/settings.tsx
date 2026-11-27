@@ -1,0 +1,427 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import Constants from 'expo-constants';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, RADIUS, SPACING } from '../src/theme/tokens';
+import { ScreenHeader } from '../src/components/ui/ScreenHeader';
+import { StatusBadge } from '../src/components/ui/StatusBadge';
+import { useAuthStore } from '../src/stores/auth.store';
+import { SecureStorage } from '../src/lib/secure-store';
+import { localDb } from '../src/lib/local-storage';
+import { syncEngine, SyncStatus } from '../src/lib/sync-engine';
+import { formatFileSize } from '../src/services/documents.service';
+
+const PREFS_KEY = 'lexmate_user_settings';
+
+interface AppPreferences {
+  language: string;
+  currency: 'INR' | 'USD' | 'GBP';
+  autoSync: boolean;
+  hearingReminders: boolean;
+}
+
+const DEFAULT_PREFS: AppPreferences = {
+  language: 'English (India)',
+  currency: 'INR',
+  autoSync: true,
+  hearingReminders: true,
+};
+
+interface SettingRowProps {
+  label: string;
+  value?: string;
+  rightElement?: React.ReactNode;
+  onPress?: () => void;
+  isLast?: boolean;
+  disabled?: boolean;
+}
+
+const SettingRow: React.FC<SettingRowProps> = ({
+  label,
+  value,
+  rightElement,
+  onPress,
+  isLast = false,
+  disabled = false,
+}) => {
+  const content = (
+    <View style={[styles.row, !isLast && styles.rowBorder, disabled && styles.rowDisabled]}>
+      <Text style={[styles.rowLabel, disabled && styles.mutedLabel]}>{label}</Text>
+      <View style={styles.rowRight}>
+        {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+        {rightElement}
+        {onPress ? <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} /> : null}
+      </View>
+    </View>
+  );
+
+  if (!onPress || disabled) return content;
+
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+      {content}
+    </TouchableOpacity>
+  );
+};
+
+export default function SettingsScreen() {
+  const router = useRouter();
+  const { user, organization, isAuthenticated, isGuest, logout } = useAuthStore();
+  const [prefs, setPrefs] = useState<AppPreferences>(DEFAULT_PREFS);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>({
+    isSyncing: false,
+    isOnline: true,
+    pendingCount: 0,
+    currentChunk: 0,
+    totalChunks: 0,
+    syncedInSession: 0,
+    totalInSession: 0,
+    lastSyncedAt: null,
+    lastError: null,
+    storageStats: null,
+  });
+
+  useEffect(() => {
+    void SecureStorage.getItem(PREFS_KEY).then((raw) => {
+      if (!raw) return;
+      try {
+        setPrefs({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<AppPreferences>) });
+      } catch {
+        // Ignore malformed preferences
+      }
+    });
+    return syncEngine.subscribe(setSyncStatus);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void syncEngine.refreshStatus();
+    }, []),
+  );
+
+  const updatePrefs = async (patch: Partial<AppPreferences>) => {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    await SecureStorage.setItem(PREFS_KEY, JSON.stringify(next));
+  };
+
+  const handleSelectLanguage = () => {
+    Alert.alert('Select Language', 'Choose preferred interface language', [
+      { text: 'English (India)', onPress: () => void updatePrefs({ language: 'English (India)' }) },
+      { text: 'English (US)', onPress: () => void updatePrefs({ language: 'English (US)' }) },
+      { text: 'Hindi (हिन्दी)', onPress: () => void updatePrefs({ language: 'Hindi (हिन्दी)' }) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const handleSelectCurrency = () => {
+    Alert.alert('Default Currency', 'Choose default billing currency', [
+      { text: 'INR (₹)', onPress: () => void updatePrefs({ currency: 'INR' }) },
+      { text: 'USD ($)', onPress: () => void updatePrefs({ currency: 'USD' }) },
+      { text: 'GBP (£)', onPress: () => void updatePrefs({ currency: 'GBP' }) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const handleSyncNow = async () => {
+    if (!isAuthenticated) {
+      Alert.alert(
+        'Sign In Required to Sync',
+        `${syncStatus.pendingCount} item${syncStatus.pendingCount === 1 ? '' : 's'} stored offline. Sign in or register to upload to cloud storage in chunks.`,
+        [
+          { text: 'Keep Offline', style: 'cancel' },
+          { text: 'Sign In / Register', onPress: () => router.push('/(auth)/login') },
+        ],
+      );
+      return;
+    }
+
+    const ok = await syncEngine.syncNow();
+    if (ok) {
+      Alert.alert('Sync Complete', 'All local records and documents are synchronized with cloud.');
+    } else {
+      Alert.alert('Sync Paused', syncStatus.lastError ?? 'Unable to reach server right now.');
+    }
+  };
+
+  const handleOptimizeStorage = async () => {
+    const after = await syncEngine.optimizeStorage();
+    Alert.alert(
+      'Local Storage Compacted',
+      `Database Size: ${formatFileSize(after.storedBytes)} (${after.savedPercent}% smaller than raw JSON)\nDocument Cache: ${formatFileSize(after.docCacheBytes)}\nStored Records: ${after.entityCounts.clients} clients · ${after.entityCounts.cases} cases · ${after.entityCounts.hearings} hearings`,
+    );
+  };
+
+  const handleExportSummary = async () => {
+    try {
+      const db = await localDb.load();
+      const lines = [
+        `LexMate Practice Backup (${new Date().toLocaleDateString('en-IN')})`,
+        `Practice: ${organization?.name ?? 'Local Mobile Practice'}`,
+        `Clients: ${Object.keys(db.clients).length} | Cases: ${Object.keys(db.cases).length} | Hearings: ${Object.keys(db.hearings).length} | Tasks: ${Object.keys(db.tasks).length}`,
+        '',
+        'Active Matters:',
+        ...Object.values(db.cases)
+          .slice(0, 15)
+          .map((c) => `- ${c.title} [${c.caseNumber}] (${c.court}, ${c.status})`),
+      ];
+      await Share.share({
+        title: 'LexMate Practice Backup',
+        message: lines.join('\n'),
+      });
+    } catch (err) {
+      Alert.alert('Export Failed', err instanceof Error ? err.message : 'Unable to export backup');
+    }
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Log Out',
+      'Cached cloud data will be cleared, while any unsynced offline changes remain safely stored locally.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Log Out',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+            router.replace('/');
+          },
+        },
+      ],
+    );
+  };
+
+  const appName = Constants.expoConfig?.name ?? 'LexMate';
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const stats = syncStatus.storageStats;
+  const totalBytes = (stats?.storedBytes ?? 0) + (stats?.docCacheBytes ?? 0);
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.container}>
+        <ScreenHeader title="Settings" centeredTitle showBack />
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {/* General */}
+          <Text style={styles.sectionTitle}>General</Text>
+          <View style={styles.card}>
+            <SettingRow
+              label="Language"
+              value={prefs.language}
+              onPress={handleSelectLanguage}
+            />
+            <SettingRow
+              label="Theme"
+              value="Light ☀️"
+              disabled
+            />
+            <SettingRow
+              label="Default Currency"
+              value={prefs.currency}
+              onPress={handleSelectCurrency}
+              isLast
+            />
+          </View>
+
+          {/* Practice & Sync */}
+          <Text style={styles.sectionTitle}>Practice & Sync</Text>
+          <View style={styles.card}>
+            <SettingRow
+              label="Auto Background Sync"
+              rightElement={
+                <Switch
+                  value={prefs.autoSync}
+                  onValueChange={(val) => void updatePrefs({ autoSync: val })}
+                  trackColor={{ false: COLORS.border, true: COLORS.primary }}
+                  thumbColor={COLORS.surface}
+                />
+              }
+            />
+            <SettingRow
+              label="Hearing Reminders"
+              rightElement={
+                <Switch
+                  value={prefs.hearingReminders}
+                  onValueChange={(val) => void updatePrefs({ hearingReminders: val })}
+                  trackColor={{ false: COLORS.border, true: COLORS.primary }}
+                  thumbColor={COLORS.surface}
+                />
+              }
+            />
+            <SettingRow
+              label="Cloud Sync Status"
+              rightElement={
+                syncStatus.isSyncing ? (
+                  <StatusBadge label="SYNCING" variant="ONGOING" />
+                ) : syncStatus.pendingCount > 0 ? (
+                  <StatusBadge label={`${syncStatus.pendingCount} PENDING`} variant="ON HOLD" />
+                ) : (
+                  <StatusBadge label={isGuest ? 'LOCAL' : 'SYNCED'} variant={isGuest ? 'ON HOLD' : 'COMPLETED'} />
+                )
+              }
+              onPress={() => void handleSyncNow()}
+            />
+            <SettingRow
+              label="Local Storage Footprint"
+              value={stats ? `${formatFileSize(totalBytes)} (-${stats.savedPercent}%)` : 'Optimize'}
+              onPress={() => void handleOptimizeStorage()}
+            />
+            <SettingRow
+              label="Export Practice Summary"
+              value="Share"
+              onPress={() => void handleExportSummary()}
+              isLast
+            />
+          </View>
+
+          {/* About */}
+          <Text style={styles.sectionTitle}>About</Text>
+          <View style={styles.card}>
+            <SettingRow
+              label="App Name"
+              value={appName}
+            />
+            <SettingRow
+              label="Version"
+              value={appVersion}
+            />
+            <SettingRow
+              label="Account"
+              value={isGuest ? 'Guest (Offline)' : user?.email ?? 'Signed In'}
+              isLast
+            />
+          </View>
+
+          {/* Account Action (Log Out moved from More page) */}
+          {isAuthenticated ? (
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
+              <Text style={styles.logoutText}>Log Out</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.signInButton}
+              onPress={() => router.push('/(auth)/login')}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="log-in-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.signInText}>Sign In / Register to Sync</Text>
+            </TouchableOpacity>
+          )}
+        </ScrollView>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  container: {
+    flex: 1,
+    paddingHorizontal: SPACING.lg,
+  },
+  scrollContent: {
+    paddingBottom: SPACING.xxxl,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 14,
+  },
+  rowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.surfaceSubtle,
+  },
+  rowDisabled: {
+    opacity: 0.55,
+  },
+  rowLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: COLORS.textPrimary,
+  },
+  mutedLabel: {
+    color: COLORS.textSecondary,
+  },
+  rowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rowValue: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.redLight,
+    paddingVertical: SPACING.md,
+    gap: SPACING.xs,
+    marginTop: SPACING.xl,
+  },
+  logoutText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.red,
+  },
+  signInButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.blue,
+    paddingVertical: SPACING.md,
+    gap: SPACING.xs,
+    marginTop: SPACING.xl,
+  },
+  signInText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+});
