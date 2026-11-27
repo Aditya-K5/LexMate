@@ -15,6 +15,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { LogoutDto } from './dto/logout.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import {
   AuthResponse,
   JwtPayload,
@@ -368,6 +369,35 @@ export class AuthService {
       user: this.toSafeUser(user),
       organization: user.organization,
       permissions,
+    };
+  }
+
+  /**
+   * Updates the calling user's own display name and/or avatar URL/data URI.
+   */
+  async updateProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+  ): Promise<{ user: SafeUser; organization: PrismaOrg }> {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!existing) {
+      throw new NotFoundException('User profile not found');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.avatarUrl !== undefined ? { avatarUrl: dto.avatarUrl } : {}),
+      },
+      include: { organization: true },
+    });
+
+    return {
+      user: this.toSafeUser(updated),
+      organization: updated.organization,
     };
   }
 

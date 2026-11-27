@@ -22,7 +22,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Allow LexMate to access your camera to scan legal documents and case papers."
+          "cameraPermission": "Allow LexMate to access your camera to scan legal documents and take profile photos.",
+          "photosPermission": "Allow LexMate to choose a profile photo from your gallery."
         }
       ]
     ]

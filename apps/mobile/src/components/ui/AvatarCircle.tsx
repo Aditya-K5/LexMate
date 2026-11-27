@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet } from 'react-native';
 import { COLORS } from '../../theme/tokens';
 
 interface AvatarCircleProps {
   initials: string;
+  imageUri?: string | null;
   size?: number;
   backgroundColor?: string;
   textColor?: string;
@@ -11,10 +12,27 @@ interface AvatarCircleProps {
 
 export const AvatarCircle: React.FC<AvatarCircleProps> = ({
   initials,
+  imageUri,
   size = 44,
   backgroundColor = COLORS.primary,
   textColor = COLORS.textInverse,
 }) => {
+  if (imageUri) {
+    return (
+      <Image
+        source={{ uri: imageUri }}
+        style={[
+          styles.image,
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+          },
+        ]}
+      />
+    );
+  }
+
   return (
     <View
       style={[
@@ -46,6 +64,9 @@ const styles = StyleSheet.create({
   avatar: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  image: {
+    backgroundColor: COLORS.surfaceSubtle,
   },
   text: {
     fontWeight: '700',

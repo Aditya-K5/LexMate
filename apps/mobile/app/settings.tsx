@@ -221,6 +221,11 @@ export default function SettingsScreen() {
           <Text style={styles.sectionTitle}>General</Text>
           <View style={styles.card}>
             <SettingRow
+              label="Edit Profile & Photo"
+              value={user?.name ?? (isGuest ? 'Offline Advocate' : 'Profile')}
+              onPress={() => router.push('/profile/edit')}
+            />
+            <SettingRow
               label="Language"
               value={prefs.language}
               onPress={handleSelectLanguage}

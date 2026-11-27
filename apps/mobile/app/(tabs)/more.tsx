@@ -77,8 +77,12 @@ export default function MoreScreen() {
         </View>
 
         {/* Profile Card */}
-        <View style={styles.profileCard}>
-          <AvatarCircle initials={initials} size={54} />
+        <TouchableOpacity
+          style={styles.profileCard}
+          onPress={() => router.push('/profile/edit')}
+          activeOpacity={0.75}
+        >
+          <AvatarCircle initials={initials} imageUri={user?.avatarUrl} size={54} />
           <View style={styles.profileText}>
             <Text style={styles.profileName}>{displayName}</Text>
             <Text style={styles.profileOrg}>{orgName}</Text>
@@ -86,7 +90,8 @@ export default function MoreScreen() {
               <Text style={styles.roleText}>{userRole}</Text>
             </View>
           </View>
-        </View>
+          <Ionicons name="create-outline" size={18} color={COLORS.textMuted} />
+        </TouchableOpacity>
 
         {/* Practice Hub Section */}
         <Text style={styles.sectionHeader}>PRACTICE HUB</Text>

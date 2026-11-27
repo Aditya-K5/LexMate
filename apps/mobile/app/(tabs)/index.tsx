@@ -152,7 +152,7 @@ export default function DashboardScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.profileRow}>
-            <AvatarCircle initials={initials} size={44} />
+            <AvatarCircle initials={initials} imageUri={user?.avatarUrl} size={44} />
             <View style={styles.greetingContainer}>
               <Text style={styles.greetingText}>Practice Overview,</Text>
               <Text style={styles.userNameText}>{displayName}</Text>

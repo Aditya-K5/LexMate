@@ -23,4 +23,11 @@ export const authService = {
   getProfile: async (): Promise<{ user: SafeUser; organization: Organization }> => {
     return apiClient.get<{ user: SafeUser; organization: Organization }>('/auth/me');
   },
+
+  updateProfile: async (payload: {
+    name?: string;
+    avatarUrl?: string | null;
+  }): Promise<{ user: SafeUser; organization: Organization }> => {
+    return apiClient.patch<{ user: SafeUser; organization: Organization }>('/auth/me', payload);
+  },
 };
