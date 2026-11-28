@@ -104,16 +104,46 @@ export const clientsService = {
           params: { ...params },
         });
 
+        let deletedIds = new Set<string>();
         await localDb.update((db) => {
           const dirtyIds = new Set(
             db.outbox.filter((op) => op.entityType === 'client').map((op) => op.localId),
           );
+          deletedIds = new Set(
+            db.outbox
+              .filter((op) => op.entityType === 'client' && op.operation === 'DELETE')
+              .map((op) => op.remoteId ?? op.localId),
+          );
+          const remoteIds = new Set((remote.data ?? []).map((c) => c.id));
+          if (
+            !params.search &&
+            (params.page ?? 1) === 1 &&
+            (remote.meta?.total ?? 0) <= (remote.data?.length ?? 0)
+          ) {
+            for (const existingId of Object.keys(db.clients)) {
+              if (!existingId.startsWith('loc_') && !dirtyIds.has(existingId) && !remoteIds.has(existingId)) {
+                delete db.clients[existingId];
+              }
+            }
+          }
           (remote.data ?? []).forEach((c) => {
             if (!dirtyIds.has(c.id)) {
               db.clients[c.id] = toStoredClient(c);
             }
           });
         });
+
+        const visibleRemote = (remote.data ?? []).filter((c) => !deletedIds.has(c.id));
+        const filteredRemote: Paginated<ClientListItem> =
+          visibleRemote.length === (remote.data ?? []).length
+            ? remote
+            : {
+                data: visibleRemote,
+                meta: {
+                  ...remote.meta,
+                  total: Math.max(0, remote.meta.total - ((remote.data?.length ?? 0) - visibleRemote.length)),
+                },
+              };
 
         // Include any unsynced local clients so offline creations stay visible until synced
         const db = await localDb.load();
@@ -122,15 +152,15 @@ export const clientsService = {
           .map((c) => hydrateClientListItem(db, c));
 
         if (pendingLocal.length === 0) {
-          return remote;
+          return filteredRemote;
         }
 
-        const merged = [...pendingLocal, ...(remote.data ?? [])];
+        const merged = [...pendingLocal, ...visibleRemote];
         return {
           data: merged,
           meta: {
-            ...remote.meta,
-            total: remote.meta.total + pendingLocal.length,
+            ...filteredRemote.meta,
+            total: filteredRemote.meta.total + pendingLocal.length,
           },
         };
       } catch {

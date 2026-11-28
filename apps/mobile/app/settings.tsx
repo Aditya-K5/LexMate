@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../src/theme/useTheme';
 import { ScreenHeader } from '../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../src/components/ui/StatusBadge';
+import { ActionSheetModal, ActionSheetOption } from '../src/components/ui/ActionSheetModal';
 import { useAuthStore } from '../src/stores/auth.store';
 import { ThemePreference } from '../src/stores/theme.store';
 import { SecureStorage } from '../src/lib/secure-store';
@@ -84,6 +85,11 @@ export default function SettingsScreen() {
   const styles = useThemedStyles(createStyles);
   const { user, organization, isAuthenticated, isGuest, logout } = useAuthStore();
   const [prefs, setPrefs] = useState<AppPreferences>(DEFAULT_PREFS);
+  const [pickerSheet, setPickerSheet] = useState<{
+    title: string;
+    subtitle: string;
+    options: ActionSheetOption[];
+  } | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
     isSyncing: false,
     isOnline: true,
@@ -122,21 +128,27 @@ export default function SettingsScreen() {
   };
 
   const handleSelectLanguage = () => {
-    Alert.alert('Select Language', 'Choose preferred interface language', [
-      { text: 'English (India)', onPress: () => void updatePrefs({ language: 'English (India)' }) },
-      { text: 'English (US)', onPress: () => void updatePrefs({ language: 'English (US)' }) },
-      { text: 'Hindi (हिन्दी)', onPress: () => void updatePrefs({ language: 'Hindi (हिन्दी)' }) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setPickerSheet({
+      title: 'Select Language',
+      subtitle: 'Choose preferred interface language',
+      options: [
+        { label: 'English (India)', onPress: () => void updatePrefs({ language: 'English (India)' }) },
+        { label: 'English (US)', onPress: () => void updatePrefs({ language: 'English (US)' }) },
+        { label: 'Hindi (हिन्दी)', onPress: () => void updatePrefs({ language: 'Hindi (हिन्दी)' }) },
+      ],
+    });
   };
 
   const handleSelectCurrency = () => {
-    Alert.alert('Default Currency', 'Choose default billing currency', [
-      { text: 'INR (₹)', onPress: () => void updatePrefs({ currency: 'INR' }) },
-      { text: 'USD ($)', onPress: () => void updatePrefs({ currency: 'USD' }) },
-      { text: 'GBP (£)', onPress: () => void updatePrefs({ currency: 'GBP' }) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setPickerSheet({
+      title: 'Default Currency',
+      subtitle: 'Choose default billing currency',
+      options: [
+        { label: 'INR (₹)', onPress: () => void updatePrefs({ currency: 'INR' }) },
+        { label: 'USD ($)', onPress: () => void updatePrefs({ currency: 'USD' }) },
+        { label: 'GBP (£)', onPress: () => void updatePrefs({ currency: 'GBP' }) },
+      ],
+    });
   };
 
   const applyTheme = (next: ThemePreference) => {
@@ -144,12 +156,15 @@ export default function SettingsScreen() {
   };
 
   const handleSelectTheme = () => {
-    Alert.alert('Appearance Theme', 'Select Light, Dark, or follow system setting', [
-      { text: 'Light ☀️', onPress: () => applyTheme('light') },
-      { text: 'Dark 🌙', onPress: () => applyTheme('dark') },
-      { text: 'System Auto', onPress: () => applyTheme('system') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setPickerSheet({
+      title: 'Appearance Theme',
+      subtitle: 'Select Light, Dark, or follow system setting',
+      options: [
+        { label: 'Light ☀️', icon: 'sunny-outline', onPress: () => applyTheme('light') },
+        { label: 'Dark 🌙', icon: 'moon-outline', onPress: () => applyTheme('dark') },
+        { label: 'System Auto', icon: 'phone-portrait-outline', onPress: () => applyTheme('system') },
+      ],
+    });
   };
 
   const themeLabel =
@@ -360,6 +375,14 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           )}
         </ScrollView>
+
+        <ActionSheetModal
+          visible={Boolean(pickerSheet)}
+          title={pickerSheet?.title ?? ''}
+          subtitle={pickerSheet?.subtitle}
+          options={pickerSheet?.options ?? []}
+          onClose={() => setPickerSheet(null)}
+        />
       </View>
     </SafeAreaView>
   );

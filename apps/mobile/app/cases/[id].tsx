@@ -21,6 +21,7 @@ import { DocumentCard } from '../../src/components/ui/DocumentCard';
 import { ScheduleCard } from '../../src/components/ui/ScheduleCard';
 import { AppButton } from '../../src/components/ui/AppButton';
 import { AppTextInput } from '../../src/components/ui/AppTextInput';
+import { ActionSheetModal } from '../../src/components/ui/ActionSheetModal';
 import {
   casesService,
   CaseDetail,
@@ -31,6 +32,7 @@ import {
   caseStatusLabel,
   caseStatusVariant,
 } from '../../src/services/cases.service';
+import { getLocalTodayDisplay, parseDisplayDateToIso } from '../../src/utils/date';
 
 type TimelineEntry = {
   id: string;
@@ -106,9 +108,10 @@ export default function CaseDetailsScreen() {
   const [timelineModalVisible, setTimelineModalVisible] = useState(false);
   const [tlTitle, setTlTitle] = useState('');
   const [tlDesc, setTlDesc] = useState('');
-  const [tlDate, setTlDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [tlDate, setTlDate] = useState(() => getLocalTodayDisplay());
   const [tlType, setTlType] = useState<CaseTimelineEvent['type']>('NOTE');
   const [savingTimeline, setSavingTimeline] = useState(false);
+  const [optionsVisible, setOptionsVisible] = useState(false);
 
   const loadCase = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
@@ -156,28 +159,36 @@ export default function CaseDetailsScreen() {
     }
   };
 
+  const confirmDeleteCase = () => {
+    if (!caseData) return;
+    Alert.alert(
+      'Delete Case',
+      `Are you sure you want to delete "${caseData.title}" (${caseData.caseNumber})? This also deletes its scheduled hearings and timeline history.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Case',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await casesService.remove(caseData.id);
+                router.back();
+              } catch (err) {
+                Alert.alert(
+                  'Delete Failed',
+                  err instanceof Error ? err.message : 'Unable to delete this case.',
+                );
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
   const handleMoreOptions = () => {
-    Alert.alert('Case Options', 'Select an action for this case', [
-      { text: 'Edit Case', onPress: handleEdit },
-      ...(caseData
-        ? [
-            {
-              text: 'Schedule Hearing',
-              onPress: () => router.push(`/calendar/new?caseId=${caseData.id}`),
-            },
-            {
-              text: 'Add Task',
-              onPress: () => router.push(`/tasks/new?caseId=${caseData.id}`),
-            },
-            {
-              text: 'Record Payment',
-              onPress: () =>
-                router.push(`/payments/new?clientId=${caseData.clientId}&caseId=${caseData.id}`),
-            },
-          ]
-        : []),
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setOptionsVisible(true);
   };
 
   const handleAddDocument = () => {
@@ -199,7 +210,7 @@ export default function CaseDetailsScreen() {
   const openTimelineModal = () => {
     setTlTitle('');
     setTlDesc('');
-    setTlDate(new Date().toISOString().slice(0, 10));
+    setTlDate(getLocalTodayDisplay());
     setTlType('NOTE');
     setTimelineModalVisible(true);
   };
@@ -213,8 +224,9 @@ export default function CaseDetailsScreen() {
 
     setSavingTimeline(true);
     try {
-      const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(tlDate.trim())
-        ? new Date(`${tlDate.trim()}T09:00:00.000Z`).toISOString()
+      const isoDate = parseDisplayDateToIso(tlDate);
+      const parsedDate = isoDate
+        ? new Date(`${isoDate}T09:00:00.000Z`).toISOString()
         : new Date().toISOString();
       const created = await casesService.addTimelineEvent(caseData.id, {
         title: tlTitle.trim(),
@@ -625,8 +637,8 @@ export default function CaseDetailsScreen() {
               />
 
               <AppTextInput
-                label="Date (YYYY-MM-DD)"
-                placeholder="YYYY-MM-DD"
+                label="Date (DD/MM/YYYY)"
+                placeholder="DD/MM/YYYY"
                 value={tlDate}
                 onChangeText={setTlDate}
               />
@@ -648,6 +660,42 @@ export default function CaseDetailsScreen() {
             </Pressable>
           </Pressable>
         </Modal>
+
+        <ActionSheetModal
+          visible={optionsVisible}
+          title="Case Options"
+          subtitle={caseData ? `${caseData.caseNumber} • ${caseData.title}` : undefined}
+          onClose={() => setOptionsVisible(false)}
+          options={
+            caseData
+              ? [
+                  { label: 'Edit Case', icon: 'create-outline', onPress: handleEdit },
+                  {
+                    label: 'Schedule Hearing',
+                    icon: 'calendar-outline',
+                    onPress: () => router.push(`/calendar/new?caseId=${caseData.id}`),
+                  },
+                  {
+                    label: 'Add Task',
+                    icon: 'checkbox-outline',
+                    onPress: () => router.push(`/tasks/new?caseId=${caseData.id}`),
+                  },
+                  {
+                    label: 'Record Payment',
+                    icon: 'card-outline',
+                    onPress: () =>
+                      router.push(`/payments/new?clientId=${caseData.clientId}&caseId=${caseData.id}`),
+                  },
+                  {
+                    label: 'Delete Case',
+                    icon: 'trash-outline',
+                    destructive: true,
+                    onPress: confirmDeleteCase,
+                  },
+                ]
+              : []
+          }
+        />
       </View>
     </SafeAreaView>
   );

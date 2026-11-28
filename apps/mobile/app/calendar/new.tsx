@@ -7,6 +7,7 @@ import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { HearingForm, HearingFormValues } from '../../src/components/forms/HearingForm';
 import { CaseListItem, casesService } from '../../src/services/cases.service';
 import { hearingsService } from '../../src/services/hearings.service';
+import { getLocalTodayIso } from '../../src/utils/date';
 
 export default function NewHearingScreen() {
   const router = useRouter();
@@ -71,7 +72,7 @@ export default function NewHearingScreen() {
           <HearingForm
             mode="create"
             initialValues={{
-              date: date || new Date().toISOString().slice(0, 10),
+              date: date || getLocalTodayIso(),
               caseId: caseId || '',
             }}
             cases={cases}

@@ -255,6 +255,45 @@ export class HearingsService {
             data: { nextHearingDate: new Date(dto.nextHearingDate) },
           })
           .catch(() => null);
+      } else if (
+        updated.caseId &&
+        (dto.date !== undefined || dto.status !== undefined || dto.nextHearingDate === null)
+      ) {
+        await this.syncCaseNextHearingDate(updated.caseId);
+        if (verified.caseId !== updated.caseId) {
+          await this.syncCaseNextHearingDate(verified.caseId);
+        }
+      }
+
+      if (dto.date !== undefined || dto.status !== undefined) {
+        if (updated.status === HearingStatus.CANCELLED || updated.status === HearingStatus.COMPLETED) {
+          await this.prisma.notification
+            .deleteMany({
+              where: {
+                organizationId,
+                type: NotificationType.HEARING_REMINDER,
+                entityType: 'Hearing',
+                entityId: updated.id,
+              },
+            })
+            .catch(() => null);
+        } else {
+          await this.prisma.notification
+            .updateMany({
+              where: {
+                organizationId,
+                type: NotificationType.HEARING_REMINDER,
+                entityType: 'Hearing',
+                entityId: updated.id,
+              },
+              data: {
+                title: `Hearing: ${updated.title}`,
+                body: `${updated.case.title} at ${updated.court} on ${updated.date.toISOString().slice(0, 10)}`,
+                scheduledFor: updated.date,
+              },
+            })
+            .catch(() => null);
+        }
       }
 
       if (dto.status !== undefined && dto.status !== verified.status) {
@@ -292,6 +331,17 @@ export class HearingsService {
     const verified = assertOrgOwnership(existing, organizationId, 'Hearing');
 
     await this.prisma.hearing.delete({ where: { id: hearingId } });
+    await this.prisma.notification
+      .deleteMany({
+        where: {
+          organizationId,
+          type: NotificationType.HEARING_REMINDER,
+          entityType: 'Hearing',
+          entityId: hearingId,
+        },
+      })
+      .catch(() => null);
+    await this.syncCaseNextHearingDate(verified.caseId);
 
     await writeAuditLog(this.prisma, {
       organizationId,
@@ -303,6 +353,29 @@ export class HearingsService {
     });
 
     return { deleted: true, id: hearingId };
+  }
+
+  /**
+   * Recompute Case.nextHearingDate from remaining upcoming SCHEDULED hearings.
+   */
+  private async syncCaseNextHearingDate(caseId: string) {
+    const threshold = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const nextScheduled = await this.prisma.hearing.findFirst({
+      where: {
+        caseId,
+        status: HearingStatus.SCHEDULED,
+        date: { gte: threshold },
+      },
+      orderBy: { date: 'asc' },
+      select: { date: true },
+    });
+
+    await this.prisma.case
+      .update({
+        where: { id: caseId },
+        data: { nextHearingDate: nextScheduled?.date ?? null },
+      })
+      .catch(() => null);
   }
 
   getStatus() {

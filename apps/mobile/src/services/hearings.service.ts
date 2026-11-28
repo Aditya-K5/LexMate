@@ -11,6 +11,8 @@ import { useAuthStore } from '../stores/auth.store';
 import type { StatusVariant } from '../components/ui/StatusBadge';
 import type { TaskItem } from './tasks.service';
 
+import { formatDateDDMMYYYY } from '../utils/date';
+
 export type HearingStatus = 'SCHEDULED' | 'ADJOURNED' | 'COMPLETED' | 'CANCELLED';
 
 export interface HearingCaseRef {
@@ -165,6 +167,8 @@ export const hearingsService = {
           params: { ...params },
         });
 
+        let deletedHearings = new Set<string>();
+        let deletedTasks = new Set<string>();
         await localDb.update((db) => {
           const dirtyHearings = new Set(
             db.outbox.filter((op) => op.entityType === 'hearing').map((op) => op.localId),
@@ -172,6 +176,27 @@ export const hearingsService = {
           const dirtyTasks = new Set(
             db.outbox.filter((op) => op.entityType === 'task').map((op) => op.localId),
           );
+          const pendingCaseOps = new Set(
+            db.outbox.filter((op) => op.entityType === 'case').map((op) => op.localId),
+          );
+          deletedHearings = new Set(
+            db.outbox
+              .filter((op) => op.entityType === 'hearing' && op.operation === 'DELETE')
+              .map((op) => op.remoteId ?? op.localId),
+          );
+          deletedTasks = new Set(
+            db.outbox
+              .filter((op) => op.entityType === 'task' && op.operation === 'DELETE')
+              .map((op) => op.remoteId ?? op.localId),
+          );
+          for (const [hId, h] of Object.entries(db.hearings)) {
+            if (hId.startsWith('loc_hr_auto_') || hId.startsWith('loc_hr_sync_')) {
+              const resolvedCid = localDb.resolveId(db, h.caseId) ?? h.caseId;
+              if (!pendingCaseOps.has(h.caseId) && !pendingCaseOps.has(resolvedCid)) {
+                delete db.hearings[hId];
+              }
+            }
+          }
           (remote.hearings ?? []).forEach((h) => {
             if (!dirtyHearings.has(h.id)) {
               db.hearings[h.id] = toStoredHearing(h, db.defaultOrgId);
@@ -183,6 +208,13 @@ export const hearingsService = {
             }
           });
         });
+
+        const visibleRemoteHearings = (remote.hearings ?? []).filter(
+          (h) => !deletedHearings.has(h.id),
+        );
+        const visibleRemoteTasks = (remote.tasks ?? []).filter(
+          (t) => !deletedTasks.has(t.id),
+        );
 
         const db = await localDb.load();
         const from = params.fromDate ? new Date(params.fromDate).getTime() : Number.MIN_SAFE_INTEGER;
@@ -205,12 +237,12 @@ export const hearingsService = {
           .map((task) => hydrateTaskItem(db, task));
 
         if (pendingHearings.length === 0 && pendingTasks.length === 0) {
-          return remote;
+          return { hearings: visibleRemoteHearings, tasks: visibleRemoteTasks };
         }
 
         return {
-          hearings: [...pendingHearings, ...(remote.hearings ?? [])],
-          tasks: [...pendingTasks, ...(remote.tasks ?? [])],
+          hearings: [...pendingHearings, ...visibleRemoteHearings],
+          tasks: [...pendingTasks, ...visibleRemoteTasks],
         };
       } catch {
         // Use local storage
@@ -345,14 +377,57 @@ export const hearingsService = {
         };
       }
 
+      const nextCaseId = payload.caseId
+        ? (localDb.resolveId(db, payload.caseId) ?? payload.caseId)
+        : existing.caseId;
+
       db.hearings[targetId] = {
         ...existing,
         ...payload,
-        caseId: payload.caseId
-          ? (localDb.resolveId(db, payload.caseId) ?? payload.caseId)
-          : existing.caseId,
+        caseId: nextCaseId,
         updatedAt: now,
       };
+
+      const recomputeCaseNextHearing = (cid: string) => {
+        const linkedCase = db.cases[cid];
+        if (!linkedCase) return;
+        const thresholdMs = Date.now() - 24 * 60 * 60 * 1000;
+        const nextScheduled = Object.values(db.hearings)
+          .filter(
+            (h) =>
+              h.caseId === cid &&
+              h.status === 'SCHEDULED' &&
+              new Date(h.date).getTime() >= thresholdMs,
+          )
+          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
+        db.cases[cid] = {
+          ...linkedCase,
+          nextHearingDate: nextScheduled?.date ?? null,
+          updatedAt: now,
+        };
+      };
+
+      if (payload.nextHearingDate) {
+        const linkedCase = db.cases[nextCaseId];
+        if (linkedCase) {
+          db.cases[nextCaseId] = {
+            ...linkedCase,
+            nextHearingDate: payload.nextHearingDate,
+            updatedAt: now,
+          };
+        }
+      } else if (
+        payload.date !== undefined ||
+        payload.status !== undefined ||
+        payload.nextHearingDate === null ||
+        nextCaseId !== existing.caseId
+      ) {
+        recomputeCaseNextHearing(nextCaseId);
+        if (nextCaseId !== existing.caseId) {
+          recomputeCaseNextHearing(existing.caseId);
+        }
+      }
+
       return {
         resolvedId: targetId,
         updated: hydrateHearingItem(db, db.hearings[targetId]),
@@ -371,9 +446,27 @@ export const hearingsService = {
   },
 
   remove: async (hearingId: string): Promise<{ deleted: boolean; id: string }> => {
+    const now = new Date().toISOString();
     const resolvedId = await localDb.update((db) => {
       const targetId = localDb.resolveId(db, hearingId) ?? hearingId;
+      const existing = db.hearings[targetId];
       delete db.hearings[targetId];
+      if (existing?.caseId && db.cases[existing.caseId]) {
+        const thresholdMs = Date.now() - 24 * 60 * 60 * 1000;
+        const nextScheduled = Object.values(db.hearings)
+          .filter(
+            (h) =>
+              h.caseId === existing.caseId &&
+              h.status === 'SCHEDULED' &&
+              new Date(h.date).getTime() >= thresholdMs,
+          )
+          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
+        db.cases[existing.caseId] = {
+          ...db.cases[existing.caseId],
+          nextHearingDate: nextScheduled?.date ?? null,
+          updatedAt: now,
+        };
+      }
       return targetId;
     });
 
@@ -423,8 +516,4 @@ export const formatHearingTime = (isoDate: string): string => {
   return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 };
 
-export const formatHearingDate = (isoDate: string): string => {
-  const d = new Date(isoDate);
-  if (Number.isNaN(d.getTime())) return isoDate;
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-};
+export const formatHearingDate = (isoDate: string): string => formatDateDDMMYYYY(isoDate);

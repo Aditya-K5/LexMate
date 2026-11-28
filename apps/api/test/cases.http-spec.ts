@@ -469,6 +469,70 @@ async function runCasesApiTest() {
       'Subsequent auto case number increments by +1',
     );
 
+    // Bidirectional Case <-> Calendar Hearing sync & Case Deletion
+    const syncCaseRes = await call('POST', '/cases', orgA.token, {
+      clientId: clientAId,
+      caseType: 'Civil Revision',
+      court: 'District Court',
+      title: 'Sync Hearing Verification',
+      nextHearingDate: '2026-12-20T10:00:00.000Z',
+    });
+    const syncCaseId = syncCaseRes.body?.data?.id as string;
+    const syncHearings = syncCaseRes.body?.data?.hearings as Array<{ id: string; date: string; status: string }>;
+    assert(
+      syncCaseRes.status === 201 && Array.isArray(syncHearings) && syncHearings.length === 1,
+      'POST /cases returns auto-created Calendar hearing when nextHearingDate is provided',
+    );
+
+    const calAfterCreate = await call(
+      'GET',
+      '/hearings/calendar?fromDate=2026-12-19T00:00:00.000Z&toDate=2026-12-21T23:59:59.999Z',
+      orgA.token,
+    );
+    assert(
+      calAfterCreate.status === 200 &&
+        calAfterCreate.body?.data?.hearings?.some((h: { caseId: string }) => h.caseId === syncCaseId),
+      'Auto-created case hearing appears in Calendar feed',
+    );
+
+    const rescheduledCase = await call('PATCH', `/cases/${syncCaseId}`, orgA.token, {
+      nextHearingDate: '2026-12-22',
+    });
+    assert(
+      rescheduledCase.status === 200 &&
+        String(rescheduledCase.body?.data?.hearings?.[0]?.date ?? '').startsWith('2026-12-22'),
+      'PATCH /cases/:id with YYYY-MM-DD moves the linked Calendar hearing',
+    );
+
+    const hearingId = syncHearings[0].id;
+    const hearingPatch = await call('PATCH', `/hearings/${hearingId}`, orgA.token, {
+      date: '2026-12-24T11:30:00.000Z',
+    });
+    const rereadAfterHearingMove = await call('GET', `/cases/${syncCaseId}`, orgA.token);
+    assert(
+      hearingPatch.status === 200 &&
+        String(rereadAfterHearingMove.body?.data?.nextHearingDate ?? '').startsWith('2026-12-24'),
+      'PATCH /hearings/:id updates parent Case.nextHearingDate',
+    );
+
+    const hearingDelete = await call('DELETE', `/hearings/${hearingId}`, orgA.token);
+    const rereadAfterHearingDelete = await call('GET', `/cases/${syncCaseId}`, orgA.token);
+    assert(
+      hearingDelete.status === 200 && rereadAfterHearingDelete.body?.data?.nextHearingDate === null,
+      'DELETE /hearings/:id clears Case.nextHearingDate when no scheduled hearings remain',
+    );
+
+    const crossOrgDeleteCase = await call('DELETE', `/cases/${syncCaseId}`, orgB.token);
+    assert(crossOrgDeleteCase.status === 403, 'Cross-org DELETE /cases/:id is rejected with 403');
+
+    const deleteSyncCase = await call('DELETE', `/cases/${syncCaseId}`, orgA.token);
+    assert(
+      deleteSyncCase.status === 200 && deleteSyncCase.body?.data?.deleted === true,
+      'DELETE /cases/:id removes the case in the caller org',
+    );
+    const afterDeleteRead = await call('GET', `/cases/${syncCaseId}`, orgA.token);
+    assert(afterDeleteRead.status === 404, 'Deleted case returns 404 on subsequent GET');
+
     // ---------------------------------------------------------------------
     console.log('\n[12/12] Response envelope matches what the mobile client parses');
     assert(

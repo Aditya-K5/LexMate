@@ -13,6 +13,7 @@ import {
   TaskPriority,
   TaskStatus,
 } from '../../services/tasks.service';
+import { isoToDisplayDate, parseDisplayDateToIso } from '../../utils/date';
 
 export interface TaskFormValues {
   title: string;
@@ -45,8 +46,6 @@ const DEFAULT_VALUES: TaskFormValues = {
   status: 'PENDING',
 };
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
 export const TaskForm: React.FC<TaskFormProps> = ({
   mode,
   initialValues,
@@ -59,10 +58,11 @@ export const TaskForm: React.FC<TaskFormProps> = ({
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [values, setValues] = useState<TaskFormValues>({
+  const [values, setValues] = useState<TaskFormValues>(() => ({
     ...DEFAULT_VALUES,
     ...initialValues,
-  });
+    dueDate: initialValues?.dueDate ? isoToDisplayDate(initialValues.dueDate) : '',
+  }));
   const [errors, setErrors] = useState<Partial<Record<keyof TaskFormValues, string>>>({});
 
   const setField = (field: keyof TaskFormValues, value: string) => {
@@ -78,8 +78,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
     else if (values.title.trim().length < 2) next.title = 'Title must be at least 2 characters';
 
     const due = values.dueDate.trim();
-    if (due && !DATE_PATTERN.test(due)) {
-      next.dueDate = 'Use YYYY-MM-DD format';
+    if (due && !parseDisplayDateToIso(due)) {
+      next.dueDate = 'Use DD/MM/YYYY format';
     }
 
     setErrors(next);
@@ -88,7 +88,10 @@ export const TaskForm: React.FC<TaskFormProps> = ({
 
   const handleSubmit = () => {
     if (!validate()) return;
-    onSubmit(values);
+    onSubmit({
+      ...values,
+      dueDate: values.dueDate.trim() ? (parseDisplayDateToIso(values.dueDate) ?? values.dueDate) : '',
+    });
   };
 
   return (
@@ -119,8 +122,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
       />
 
       <AppTextInput
-        label="Due Date (YYYY-MM-DD, optional)"
-        placeholder="2026-12-01"
+        label="Due Date (DD/MM/YYYY, optional)"
+        placeholder="01/12/2026"
         value={values.dueDate}
         onChangeText={(t) => setField('dueDate', t)}
         error={errors.dueDate}

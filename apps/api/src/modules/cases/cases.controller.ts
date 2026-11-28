@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -88,6 +89,16 @@ export class CasesController {
     @Body() dto: CreateTimelineEventDto,
   ) {
     return this.casesService.addTimelineEvent(organizationId, userId, id, dto);
+  }
+
+  @RequirePermissions(Permission.CASE_DELETE)
+  @Delete(':id')
+  async remove(
+    @CurrentTenant() organizationId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+  ) {
+    return this.casesService.remove(organizationId, userId, id);
   }
 }
 

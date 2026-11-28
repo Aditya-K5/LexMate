@@ -267,19 +267,67 @@ class SyncEngine {
       }
 
       case 'case': {
+        const upsertCaseHearings = (
+          liveDb: Parameters<Parameters<typeof localDb.update>[0]>[0],
+          syncedCase: CaseListItem,
+          localCaseId?: string,
+        ) => {
+          if (localCaseId) {
+            delete liveDb.hearings[`loc_hr_auto_${localCaseId}`];
+          }
+          for (const key of Object.keys(liveDb.hearings)) {
+            if (
+              key.startsWith(`loc_hr_auto_${syncedCase.id}`) ||
+              key.startsWith(`loc_hr_sync_${syncedCase.id}`)
+            ) {
+              delete liveDb.hearings[key];
+            }
+          }
+          for (const h of syncedCase.hearings ?? []) {
+            liveDb.hearings[h.id] = toStoredHearing(
+              {
+                id: h.id,
+                organizationId: h.organizationId || syncedCase.organizationId || liveDb.defaultOrgId,
+                caseId: syncedCase.id,
+                title: h.title,
+                court: h.court,
+                courtroom: h.courtroom ?? null,
+                judge: h.judge ?? null,
+                date: h.date,
+                status: h.status,
+                purpose: h.purpose ?? null,
+                outcome: h.outcome ?? null,
+                nextHearingDate: h.nextHearingDate ?? null,
+                createdAt: h.createdAt ?? syncedCase.createdAt,
+                updatedAt: h.updatedAt ?? syncedCase.updatedAt,
+                case: {
+                  id: syncedCase.id,
+                  title: syncedCase.title,
+                  caseNumber: syncedCase.caseNumber,
+                  caseType: syncedCase.caseType,
+                },
+              },
+              liveDb.defaultOrgId,
+            );
+          }
+        };
+
         if (item.operation === 'CREATE') {
           const created = await apiClient.post<CaseListItem>('/cases', payload);
           await localDb.update((liveDb) => {
-            delete liveDb.hearings[`loc_hr_auto_${item.localId}`];
             localDb.remapLocalId(liveDb, 'case', item.localId, created.id);
             liveDb.defaultOrgId = created.organizationId || liveDb.defaultOrgId;
             liveDb.cases[created.id] = toStoredCase(created, liveDb.defaultOrgId);
+            upsertCaseHearings(liveDb, created, item.localId);
           });
         } else if (item.operation === 'UPDATE' && targetId && !targetId.startsWith('loc_')) {
           const updated = await apiClient.patch<CaseListItem>(`/cases/${targetId}`, payload);
           await localDb.update((liveDb) => {
             liveDb.cases[updated.id] = toStoredCase(updated, liveDb.defaultOrgId);
+            upsertCaseHearings(liveDb, updated);
           });
+        } else if (item.operation === 'DELETE' && targetId && !targetId.startsWith('loc_')) {
+          await apiClient.delete(`/cases/${targetId}`);
         }
         break;
       }

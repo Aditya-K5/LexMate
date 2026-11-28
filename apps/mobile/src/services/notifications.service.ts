@@ -6,6 +6,7 @@ import {
 import { syncEngine } from '../lib/sync-engine';
 import { apiClient, PageMeta, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
+import { formatDateDDMMYYYY } from '../utils/date';
 
 export type NotificationType =
   | 'HEARING_REMINDER'
@@ -113,7 +114,7 @@ export const notificationsService = {
             id: alertId,
             type: 'HEARING_REMINDER',
             title: `Upcoming Hearing: ${h.title}`,
-            body: `${h.court} · ${new Date(h.date).toLocaleDateString('en-IN')}`,
+            body: `${h.court} · ${formatDateDDMMYYYY(h.date)}`,
             entityType: 'Hearing',
             entityId: h.id,
             isRead: false,
@@ -133,7 +134,7 @@ export const notificationsService = {
             id: alertId,
             type: 'TASK_DUE',
             title: `Task Due: ${t.title}`,
-            body: `Priority: ${t.priority} · Due ${new Date(t.dueDate).toLocaleDateString('en-IN')}`,
+            body: `Priority: ${t.priority} · Due ${formatDateDDMMYYYY(t.dueDate)}`,
             entityType: 'Task',
             entityId: t.id,
             isRead: false,

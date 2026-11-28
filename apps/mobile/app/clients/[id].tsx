@@ -19,6 +19,7 @@ import { SegmentedTabs } from '../../src/components/ui/SegmentedTabs';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
 import { DocumentCard } from '../../src/components/ui/DocumentCard';
 import { AppButton } from '../../src/components/ui/AppButton';
+import { ActionSheetModal } from '../../src/components/ui/ActionSheetModal';
 import {
   ClientDetail,
   clientInitials,
@@ -44,6 +45,7 @@ export default function ClientProfileScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [optionsVisible, setOptionsVisible] = useState(false);
 
   const loadClient = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
@@ -125,14 +127,7 @@ export default function ClientProfileScreen() {
 
   const handleMoreOptions = () => {
     if (!client) return;
-    Alert.alert('Client Options', 'Choose an action for this client', [
-      { text: 'Edit Client Info', onPress: () => router.push(`/clients/edit?id=${client.id}`) },
-      { text: 'Add New Case', onPress: () => router.push('/cases/new') },
-      { text: 'Record Payment', onPress: () => router.push(`/payments/new?clientId=${client.id}`) },
-      { text: 'Upload Document', onPress: () => router.push(`/documents/new?clientId=${client.id}`) },
-      { text: 'Delete Client', style: 'destructive', onPress: confirmDelete },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setOptionsVisible(true);
   };
 
   if (isLoading) {
@@ -402,6 +397,41 @@ export default function ClientProfileScreen() {
             </View>
           )}
         </ScrollView>
+
+        <ActionSheetModal
+          visible={optionsVisible}
+          title="Client Options"
+          subtitle={client.name}
+          onClose={() => setOptionsVisible(false)}
+          options={[
+            {
+              label: 'Edit Client Info',
+              icon: 'create-outline',
+              onPress: () => router.push(`/clients/edit?id=${client.id}`),
+            },
+            {
+              label: 'Add New Case',
+              icon: 'briefcase-outline',
+              onPress: () => router.push('/cases/new'),
+            },
+            {
+              label: 'Record Payment',
+              icon: 'card-outline',
+              onPress: () => router.push(`/payments/new?clientId=${client.id}`),
+            },
+            {
+              label: 'Upload Document',
+              icon: 'cloud-upload-outline',
+              onPress: () => router.push(`/documents/new?clientId=${client.id}`),
+            },
+            {
+              label: 'Delete Client',
+              icon: 'trash-outline',
+              destructive: true,
+              onPress: confirmDelete,
+            },
+          ]}
+        />
       </View>
     </SafeAreaView>
   );

@@ -11,6 +11,7 @@ import { syncEngine } from '../lib/sync-engine';
 import { apiClient, Paginated, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
 import type { StatusVariant } from '../components/ui/StatusBadge';
+import { formatDateDDMMYYYY, normalizeHearingIso } from '../utils/date';
 
 export type CaseStatus = 'ACTIVE' | 'PENDING' | 'DISPOSED' | 'APPEALED' | 'ARCHIVED';
 
@@ -38,6 +39,15 @@ export interface CaseListItem {
   updatedAt: string;
   client: CaseClientRef;
   assignedLawyer?: { id: string; name: string } | null;
+  hearings?: Array<
+    CaseHearing & {
+      organizationId?: string;
+      caseId?: string;
+      nextHearingDate?: string | null;
+      createdAt?: string;
+      updatedAt?: string;
+    }
+  >;
 }
 
 export interface CaseHearing {
@@ -165,10 +175,30 @@ export const casesService = {
           params: { ...params },
         });
 
+        let deletedIds = new Set<string>();
         await localDb.update((db) => {
           const dirtyIds = new Set(
             db.outbox.filter((op) => op.entityType === 'case').map((op) => op.localId),
           );
+          deletedIds = new Set(
+            db.outbox
+              .filter((op) => op.entityType === 'case' && op.operation === 'DELETE')
+              .map((op) => op.remoteId ?? op.localId),
+          );
+          const remoteIds = new Set((remote.data ?? []).map((c) => c.id));
+          if (
+            !params.search &&
+            !params.status &&
+            !params.clientId &&
+            (params.page ?? 1) === 1 &&
+            (remote.meta?.total ?? 0) <= (remote.data?.length ?? 0)
+          ) {
+            for (const existingId of Object.keys(db.cases)) {
+              if (!existingId.startsWith('loc_') && !dirtyIds.has(existingId) && !remoteIds.has(existingId)) {
+                delete db.cases[existingId];
+              }
+            }
+          }
           (remote.data ?? []).forEach((c) => {
             if (c.organizationId) db.defaultOrgId = c.organizationId;
             if (!dirtyIds.has(c.id)) {
@@ -176,6 +206,18 @@ export const casesService = {
             }
           });
         });
+
+        const visibleRemote = (remote.data ?? []).filter((c) => !deletedIds.has(c.id));
+        const filteredRemote: Paginated<CaseListItem> =
+          visibleRemote.length === (remote.data ?? []).length
+            ? remote
+            : {
+                data: visibleRemote,
+                meta: {
+                  ...remote.meta,
+                  total: Math.max(0, remote.meta.total - ((remote.data?.length ?? 0) - visibleRemote.length)),
+                },
+              };
 
         const db = await localDb.load();
         const pendingLocal = Object.values(db.cases)
@@ -188,15 +230,15 @@ export const casesService = {
           .map((c) => hydrateCaseListItem(db, c));
 
         if (pendingLocal.length === 0) {
-          return remote;
+          return filteredRemote;
         }
 
-        const merged = [...pendingLocal, ...(remote.data ?? [])];
+        const merged = [...pendingLocal, ...visibleRemote];
         return {
           data: merged,
           meta: {
-            ...remote.meta,
-            total: remote.meta.total + pendingLocal.length,
+            ...filteredRemote.meta,
+            total: filteredRemote.meta.total + pendingLocal.length,
           },
         };
       } catch {
@@ -396,9 +438,7 @@ export const casesService = {
         explicitCaseNumber || computeNextSequentialCaseNumber(Object.values(db.cases));
 
       const nextHearingIso = payload.nextHearingDate
-        ? payload.nextHearingDate.includes('T')
-          ? payload.nextHearingDate
-          : `${payload.nextHearingDate.slice(0, 10)}T10:00:00.000Z`
+        ? normalizeHearingIso(payload.nextHearingDate)
         : null;
 
       db.cases[localId] = {
@@ -460,6 +500,18 @@ export const casesService = {
 
   update: async (caseId: string, payload: Partial<CaseWritePayload>): Promise<CaseListItem> => {
     const now = new Date().toISOString();
+    const normalizedNextHearing =
+      payload.nextHearingDate === null
+        ? null
+        : payload.nextHearingDate !== undefined
+          ? payload.nextHearingDate.trim()
+            ? normalizeHearingIso(payload.nextHearingDate)
+            : null
+          : undefined;
+    const normalizedPayload: Partial<CaseWritePayload> = {
+      ...payload,
+      ...(normalizedNextHearing !== undefined ? { nextHearingDate: normalizedNextHearing } : {}),
+    };
 
     const { resolvedId, updated } = await localDb.update((db) => {
       const targetId = localDb.resolveId(db, caseId) ?? caseId;
@@ -470,27 +522,76 @@ export const casesService = {
           updated: {
             id: targetId,
             organizationId: db.defaultOrgId,
-            clientId: payload.clientId ?? '',
-            caseNumber: payload.caseNumber ?? '',
-            caseType: payload.caseType ?? '',
-            court: payload.court ?? '',
-            status: payload.status ?? 'ACTIVE',
-            title: payload.title ?? '',
+            clientId: normalizedPayload.clientId ?? '',
+            caseNumber: normalizedPayload.caseNumber ?? '',
+            caseType: normalizedPayload.caseType ?? '',
+            court: normalizedPayload.court ?? '',
+            status: normalizedPayload.status ?? 'ACTIVE',
+            title: normalizedPayload.title ?? '',
             createdAt: now,
             updatedAt: now,
-            client: { id: payload.clientId ?? '', name: 'Client' },
+            client: { id: normalizedPayload.clientId ?? '', name: 'Client' },
           } as CaseListItem,
         };
       }
 
-      db.cases[targetId] = {
+      const nextCase = {
         ...existing,
-        ...payload,
-        clientId: payload.clientId
-          ? (localDb.resolveId(db, payload.clientId) ?? payload.clientId)
+        ...normalizedPayload,
+        clientId: normalizedPayload.clientId
+          ? (localDb.resolveId(db, normalizedPayload.clientId) ?? normalizedPayload.clientId)
           : existing.clientId,
         updatedAt: now,
       };
+      db.cases[targetId] = nextCase;
+
+      if (normalizedNextHearing !== undefined) {
+        const scheduledHearings = Object.values(db.hearings)
+          .filter((h) => h.caseId === targetId && h.status === 'SCHEDULED')
+          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+        if (normalizedNextHearing === null) {
+          for (const h of scheduledHearings) {
+            db.hearings[h.id] = { ...h, status: 'CANCELLED', updatedAt: now };
+          }
+        } else {
+          const primary =
+            scheduledHearings.find(
+              (h) => h.id === `loc_hr_auto_${targetId}` || h.purpose === 'Scheduled on case creation',
+            ) ?? scheduledHearings[0];
+
+          if (primary) {
+            db.hearings[primary.id] = {
+              ...primary,
+              title: primary.title.endsWith(' — Hearing')
+                ? `${nextCase.title} — Hearing`
+                : primary.title,
+              court: nextCase.court,
+              judge: nextCase.judge ?? null,
+              date: normalizedNextHearing,
+              updatedAt: now,
+            };
+          } else {
+            const syncHearingId = `loc_hr_sync_${targetId}_${Date.now()}`;
+            db.hearings[syncHearingId] = {
+              id: syncHearingId,
+              caseId: targetId,
+              title: `${nextCase.title} — Hearing`,
+              court: nextCase.court,
+              judge: nextCase.judge ?? null,
+              date: normalizedNextHearing,
+              status: 'SCHEDULED',
+              purpose: 'Scheduled via case details',
+              caseTitleFallback: nextCase.title,
+              caseNumberFallback: nextCase.caseNumber,
+              caseTypeFallback: nextCase.caseType,
+              createdAt: now,
+              updatedAt: now,
+            };
+          }
+        }
+      }
+
       return {
         resolvedId: targetId,
         updated: hydrateCaseListItem(db, db.cases[targetId]),
@@ -502,10 +603,55 @@ export const casesService = {
       operation: 'UPDATE',
       localId: resolvedId,
       remoteId: resolvedId.startsWith('loc_') ? undefined : resolvedId,
-      payload: { ...payload },
+      payload: normalizedPayload,
     });
 
     return updated;
+  },
+
+  remove: async (caseId: string): Promise<{ deleted: boolean; id: string }> => {
+    const resolvedId = await localDb.update((db) => {
+      const targetId = localDb.resolveId(db, caseId) ?? caseId;
+      delete db.cases[targetId];
+
+      for (const [hearingId, hearing] of Object.entries(db.hearings)) {
+        if (hearing.caseId === targetId) {
+          delete db.hearings[hearingId];
+        }
+      }
+      for (const [eventId, event] of Object.entries(db.timelineEvents)) {
+        if (event.caseId === targetId) {
+          delete db.timelineEvents[eventId];
+        }
+      }
+      for (const [taskId, task] of Object.entries(db.tasks)) {
+        if (task.caseId === targetId) {
+          db.tasks[taskId] = { ...task, caseId: null };
+        }
+      }
+      for (const [docId, doc] of Object.entries(db.documents)) {
+        if (doc.caseId === targetId) {
+          db.documents[docId] = { ...doc, caseId: null };
+        }
+      }
+      for (const [payId, payment] of Object.entries(db.payments)) {
+        if (payment.caseId === targetId) {
+          db.payments[payId] = { ...payment, caseId: null };
+        }
+      }
+
+      return targetId;
+    });
+
+    await syncEngine.enqueue({
+      entityType: 'case',
+      operation: 'DELETE',
+      localId: resolvedId,
+      remoteId: resolvedId.startsWith('loc_') ? undefined : resolvedId,
+      payload: {},
+    });
+
+    return { deleted: true, id: resolvedId };
   },
 
   addTimelineEvent: async (
@@ -598,16 +744,7 @@ export const caseStatusLabel = (status: CaseStatus): string =>
 export const caseStatusVariant = (status: CaseStatus): StatusVariant | undefined =>
   CASE_STATUS_VARIANTS[status];
 
-export const formatCaseDate = (value?: string | null): string => {
-  if (!value) return '—';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  return parsed.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-};
+export const formatCaseDate = (value?: string | null): string => formatDateDDMMYYYY(value);
 
 export const formatCaseCurrency = (amount: number, currency = 'INR'): string => {
   try {

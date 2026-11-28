@@ -264,13 +264,6 @@ export function hydrateCaseDetail(db: LocalDatabase, c: StoredCase): CaseDetail 
       date: d.createdAt,
       type: 'FILING' as const,
     })),
-    ...hearings.map((h) => ({
-      id: `tl_hr_${h.id}`,
-      title: h.title,
-      description: h.purpose ?? h.court,
-      date: h.date,
-      type: 'HEARING' as const,
-    })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return {

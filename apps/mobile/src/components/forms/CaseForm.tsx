@@ -8,6 +8,7 @@ import { AvatarCircle } from '../ui/AvatarCircle';
 import { FilterPills } from '../ui/FilterPills';
 import { MonthlyCalendarModal } from '../ui/MonthlyCalendarModal';
 import { clientInitials, ClientListItem } from '../../services/clients.service';
+import { getLocalTodayIso } from '../../utils/date';
 import {
   CASE_STATUS_OPTIONS,
   CaseStatus,
@@ -77,10 +78,7 @@ export const CaseForm: React.FC<CaseFormProps> = ({
   const [errors, setErrors] = useState<Partial<Record<keyof CaseFormValues, string>>>({});
   const [calendarVisible, setCalendarVisible] = useState(false);
 
-  const now = new Date();
-  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-    now.getDate(),
-  ).padStart(2, '0')}`;
+  const todayIso = getLocalTodayIso();
 
   const setField = (field: keyof CaseFormValues, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -102,7 +100,7 @@ export const CaseForm: React.FC<CaseFormProps> = ({
 
     const date = values.nextHearingDate.trim();
     if (date && !DATE_PATTERN.test(date)) {
-      next.nextHearingDate = 'Use the format YYYY-MM-DD';
+      next.nextHearingDate = 'Use the format DD/MM/YYYY';
     }
 
     setErrors(next);
@@ -140,7 +138,7 @@ export const CaseForm: React.FC<CaseFormProps> = ({
             <Text style={styles.autoCaseLabel}>Case Number (Auto)</Text>
           </View>
           <Text style={styles.autoCaseValue}>
-            {autoCaseNumber || `${now.getFullYear()}-001`}
+            {autoCaseNumber || `${todayIso.slice(0, 4)}-001`}
           </Text>
         </View>
       ) : (
@@ -196,7 +194,7 @@ export const CaseForm: React.FC<CaseFormProps> = ({
             ]}
           >
             {values.nextHearingDate
-              ? `${formatCaseDate(values.nextHearingDate)} (${values.nextHearingDate})`
+              ? formatCaseDate(values.nextHearingDate)
               : 'Tap to select next hearing date'}
           </Text>
         </View>

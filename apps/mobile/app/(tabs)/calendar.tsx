@@ -28,6 +28,7 @@ import {
   hearingStatusVariant,
 } from '../../src/services/hearings.service';
 import type { TaskItem } from '../../src/services/tasks.service';
+import { formatDateDDMMYYYY, getLocalTodayIso } from '../../src/utils/date';
 
 const buildWeekDays = (anchorIso: string): DayItem[] => {
   const anchor = new Date(`${anchorIso}T00:00:00Z`);
@@ -36,7 +37,7 @@ const buildWeekDays = (anchorIso: string): DayItem[] => {
   const monday = new Date(anchor);
   monday.setUTCDate(anchor.getUTCDate() + diffToMonday);
 
-  return Array.from({ length: 6 }, (_, index) => {
+  return Array.from({ length: 7 }, (_, index) => {
     const d = new Date(monday);
     d.setUTCDate(monday.getUTCDate() + index);
     return {
@@ -57,7 +58,7 @@ export default function CalendarScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getLocalTodayIso();
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [hearings, setHearings] = useState<HearingItem[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -95,12 +96,6 @@ export default function CalendarScreen() {
     [weekStart, weekEnd],
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      void loadCalendar();
-    }, [loadCalendar]),
-  );
-
   const loadMonthMarkers = useCallback(async (year: number, monthIndex: number) => {
     try {
       const range = getMonthDateRange(year, monthIndex);
@@ -121,6 +116,16 @@ export default function CalendarScreen() {
     }
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      void loadCalendar();
+      const [y, m] = selectedDate.split('-').map(Number);
+      if (Number.isFinite(y) && Number.isFinite(m)) {
+        void loadMonthMarkers(y, m - 1);
+      }
+    }, [loadCalendar, loadMonthMarkers, selectedDate]),
+  );
+
   const selectedHearings = useMemo(
     () => hearings.filter((h) => h.date.slice(0, 10) === selectedDate),
     [hearings, selectedDate],
@@ -133,13 +138,11 @@ export default function CalendarScreen() {
 
   const selectedHeading = useMemo(() => {
     const d = new Date(`${selectedDate}T00:00:00Z`);
-    const label = d.toLocaleDateString('en-IN', {
+    const weekday = d.toLocaleDateString('en-US', {
       weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
       timeZone: 'UTC',
     });
+    const label = `${weekday}, ${formatDateDDMMYYYY(selectedDate)}`;
     return selectedDate === todayIso ? `Today · ${label}` : label;
   }, [selectedDate, todayIso]);
 

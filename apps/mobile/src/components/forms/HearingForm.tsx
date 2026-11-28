@@ -7,6 +7,11 @@ import { AppButton } from '../ui/AppButton';
 import { FilterPills } from '../ui/FilterPills';
 import type { CaseListItem } from '../../services/cases.service';
 import {
+  getLocalTodayDisplay,
+  isoToDisplayDate,
+  parseDisplayDateToIso,
+} from '../../utils/date';
+import {
   HEARING_STATUS_LABELS,
   HEARING_STATUS_OPTIONS,
   HearingStatus,
@@ -18,7 +23,7 @@ export interface HearingFormValues {
   court: string;
   courtroom: string;
   judge: string;
-  date: string; // YYYY-MM-DD
+  date: string; // DD/MM/YYYY (form display) / YYYY-MM-DD (onSubmit)
   time: string; // HH:MM
   status: HearingStatus;
   purpose: string;
@@ -43,7 +48,7 @@ const DEFAULT_VALUES: HearingFormValues = {
   court: '',
   courtroom: '',
   judge: '',
-  date: new Date().toISOString().slice(0, 10),
+  date: getLocalTodayDisplay(),
   time: '10:30',
   status: 'SCHEDULED',
   purpose: '',
@@ -51,7 +56,6 @@ const DEFAULT_VALUES: HearingFormValues = {
   nextHearingDate: '',
 };
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
 
 export const HearingForm: React.FC<HearingFormProps> = ({
@@ -66,10 +70,14 @@ export const HearingForm: React.FC<HearingFormProps> = ({
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [values, setValues] = useState<HearingFormValues>({
+  const [values, setValues] = useState<HearingFormValues>(() => ({
     ...DEFAULT_VALUES,
     ...initialValues,
-  });
+    date: initialValues?.date ? isoToDisplayDate(initialValues.date) || DEFAULT_VALUES.date : DEFAULT_VALUES.date,
+    nextHearingDate: initialValues?.nextHearingDate
+      ? isoToDisplayDate(initialValues.nextHearingDate)
+      : '',
+  }));
   const [errors, setErrors] = useState<Partial<Record<keyof HearingFormValues, string>>>({});
 
   const setField = (field: keyof HearingFormValues, value: string) => {
@@ -98,12 +106,12 @@ export const HearingForm: React.FC<HearingFormProps> = ({
     if (!values.caseId) next.caseId = 'Select a case for this hearing';
     if (!values.title.trim()) next.title = 'Hearing title is required';
     if (!values.court.trim()) next.court = 'Court is required';
-    if (!DATE_PATTERN.test(values.date.trim())) next.date = 'Use YYYY-MM-DD format';
+    if (!parseDisplayDateToIso(values.date)) next.date = 'Use DD/MM/YYYY format';
     if (!TIME_PATTERN.test(values.time.trim())) next.time = 'Use HH:MM (24h) format';
 
     const nextDate = values.nextHearingDate.trim();
-    if (nextDate && !DATE_PATTERN.test(nextDate)) {
-      next.nextHearingDate = 'Use YYYY-MM-DD format';
+    if (nextDate && !parseDisplayDateToIso(nextDate)) {
+      next.nextHearingDate = 'Use DD/MM/YYYY format';
     }
 
     setErrors(next);
@@ -112,7 +120,13 @@ export const HearingForm: React.FC<HearingFormProps> = ({
 
   const handleSubmit = () => {
     if (!validate()) return;
-    onSubmit(values);
+    onSubmit({
+      ...values,
+      date: parseDisplayDateToIso(values.date) ?? values.date,
+      nextHearingDate: values.nextHearingDate.trim()
+        ? (parseDisplayDateToIso(values.nextHearingDate) ?? values.nextHearingDate)
+        : '',
+    });
   };
 
   const statusLabels = HEARING_STATUS_OPTIONS.map((s) => HEARING_STATUS_LABELS[s]);
@@ -194,8 +208,8 @@ export const HearingForm: React.FC<HearingFormProps> = ({
       <View style={styles.row}>
         <View style={styles.half}>
           <AppTextInput
-            label="Date (YYYY-MM-DD)"
-            placeholder="2026-11-28"
+            label="Date (DD/MM/YYYY)"
+            placeholder="28/11/2026"
             value={values.date}
             onChangeText={(t) => setField('date', t)}
             error={errors.date}
@@ -248,8 +262,8 @@ export const HearingForm: React.FC<HearingFormProps> = ({
             style={styles.multiline}
           />
           <AppTextInput
-            label="Next Hearing Date (YYYY-MM-DD, optional)"
-            placeholder="2026-12-15"
+            label="Next Hearing Date (DD/MM/YYYY, optional)"
+            placeholder="15/12/2026"
             value={values.nextHearingDate}
             onChangeText={(t) => setField('nextHearingDate', t)}
             error={errors.nextHearingDate}

@@ -8,6 +8,7 @@ import { FilterPills } from '../ui/FilterPills';
 import type { ClientListItem } from '../../services/clients.service';
 import type { CaseListItem } from '../../services/cases.service';
 import { PAYMENT_STATUS_OPTIONS, PaymentStatus } from '../../services/payments.service';
+import { isoToDisplayDate, parseDisplayDateToIso } from '../../utils/date';
 
 export interface PaymentFormValues {
   clientId: string;
@@ -42,8 +43,6 @@ const DEFAULT_VALUES: PaymentFormValues = {
   dueDate: '',
 };
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
 export const PaymentForm: React.FC<PaymentFormProps> = ({
   mode,
   initialValues,
@@ -56,10 +55,11 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [values, setValues] = useState<PaymentFormValues>({
+  const [values, setValues] = useState<PaymentFormValues>(() => ({
     ...DEFAULT_VALUES,
     ...initialValues,
-  });
+    dueDate: initialValues?.dueDate ? isoToDisplayDate(initialValues.dueDate) : '',
+  }));
   const [errors, setErrors] = useState<Partial<Record<keyof PaymentFormValues, string>>>({});
 
   const setField = (field: keyof PaymentFormValues, value: string) => {
@@ -90,8 +90,8 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
     }
 
     const due = values.dueDate.trim();
-    if (due && !DATE_PATTERN.test(due)) {
-      next.dueDate = 'Use YYYY-MM-DD format';
+    if (due && !parseDisplayDateToIso(due)) {
+      next.dueDate = 'Use DD/MM/YYYY format';
     }
 
     setErrors(next);
@@ -100,7 +100,10 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
 
   const handleSubmit = () => {
     if (!validate()) return;
-    onSubmit(values);
+    onSubmit({
+      ...values,
+      dueDate: values.dueDate.trim() ? (parseDisplayDateToIso(values.dueDate) ?? values.dueDate) : '',
+    });
   };
 
   return (
@@ -210,8 +213,8 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
         </View>
         <View style={styles.half}>
           <AppTextInput
-            label="Due Date (YYYY-MM-DD)"
-            placeholder="2026-12-15"
+            label="Due Date (DD/MM/YYYY)"
+            placeholder="15/12/2026"
             value={values.dueDate}
             onChangeText={(t) => setField('dueDate', t)}
             error={errors.dueDate}

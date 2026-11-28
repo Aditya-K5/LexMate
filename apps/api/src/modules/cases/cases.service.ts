@@ -5,7 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CaseStatus, HearingStatus, Prisma, TimelineEventType } from '@prisma/client';
+import {
+  CaseStatus,
+  HearingStatus,
+  NotificationType,
+  Prisma,
+  TimelineEventType,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateCaseDto } from './dto/create-case.dto';
 import { CreateTimelineEventDto } from './dto/create-timeline-event.dto';
@@ -15,6 +21,11 @@ import { QueryCasesDto } from './dto/query-cases.dto';
 const CASE_LIST_INCLUDE = {
   client: { select: { id: true, name: true, email: true, phone: true } },
   assignedLawyer: { select: { id: true, name: true } },
+} satisfies Prisma.CaseInclude;
+
+const CASE_WITH_HEARINGS_INCLUDE = {
+  ...CASE_LIST_INCLUDE,
+  hearings: { orderBy: { date: 'asc' } },
 } satisfies Prisma.CaseInclude;
 
 const CASE_DETAIL_INCLUDE = {
@@ -242,9 +253,7 @@ export class CasesService {
                     title: `${dto.title.trim()} — Hearing`,
                     court: dto.court.trim(),
                     judge: dto.judge?.trim() || null,
-                    date: String(dto.nextHearingDate).includes('T')
-                      ? new Date(dto.nextHearingDate)
-                      : new Date(`${String(dto.nextHearingDate).slice(0, 10)}T10:00:00.000Z`),
+                    date: this.parseCaseHearingDate(dto.nextHearingDate),
                     status: HearingStatus.SCHEDULED,
                     purpose: 'Scheduled on case creation',
                   },
@@ -252,8 +261,26 @@ export class CasesService {
               }
             : {}),
         },
-        include: CASE_LIST_INCLUDE,
+        include: CASE_WITH_HEARINGS_INCLUDE,
       });
+
+      const autoHearing = created.hearings[0];
+      if (autoHearing) {
+        await this.prisma.notification
+          .create({
+            data: {
+              organizationId,
+              userId,
+              type: NotificationType.HEARING_REMINDER,
+              title: `Hearing: ${autoHearing.title}`,
+              body: `${created.title} at ${created.court} on ${autoHearing.date.toISOString().slice(0, 10)}`,
+              entityType: 'Hearing',
+              entityId: autoHearing.id,
+              scheduledFor: autoHearing.date,
+            },
+          })
+          .catch(() => null);
+      }
 
       await this.recordAudit(organizationId, userId, 'CASE_CREATED', created.id, {
         caseNumber: created.caseNumber,
@@ -309,15 +336,19 @@ export class CasesService {
     if (dto.nextHearingDate === null) {
       data.nextHearingDate = null;
     } else if (dto.nextHearingDate !== undefined) {
-      data.nextHearingDate = new Date(dto.nextHearingDate);
+      data.nextHearingDate = this.parseCaseHearingDate(dto.nextHearingDate);
     }
 
     try {
       const updated = await this.prisma.case.update({
         where: { id: caseId },
         data,
-        include: CASE_LIST_INCLUDE,
+        include: CASE_WITH_HEARINGS_INCLUDE,
       });
+
+      if (dto.nextHearingDate !== undefined) {
+        await this.syncLinkedHearing(organizationId, userId, updated, dto.nextHearingDate);
+      }
 
       if (dto.status !== undefined && dto.status !== existing.status) {
         await this.prisma.timelineEvent
@@ -339,7 +370,12 @@ export class CasesService {
         previousStatus: existing.status,
       });
 
-      return updated;
+      return (
+        (await this.prisma.case.findUnique({
+          where: { id: caseId },
+          include: CASE_WITH_HEARINGS_INCLUDE,
+        })) ?? updated
+      );
     } catch (error) {
       throw this.mapPrismaError(error);
     }
@@ -379,6 +415,185 @@ export class CasesService {
     });
 
     return created;
+  }
+
+  /**
+   * Delete a case belonging to the caller's organization, cleaning up related
+   * notifications and leaving linked tasks/documents/payments detached per schema.
+   */
+  async remove(organizationId: string, userId: string, caseId: string) {
+    const existing = await this.prisma.case.findUnique({ where: { id: caseId } });
+
+    if (!existing) {
+      throw new NotFoundException('Case not found');
+    }
+
+    if (existing.organizationId !== organizationId) {
+      throw new ForbiddenException(
+        'Access denied: You cannot delete a case belonging to another organization',
+      );
+    }
+
+    const hearings = await this.prisma.hearing.findMany({
+      where: { caseId },
+      select: { id: true },
+    });
+    const hearingIds = hearings.map((item) => item.id);
+
+    await this.prisma.notification
+      .deleteMany({
+        where: {
+          organizationId,
+          OR: [
+            { entityType: 'Case', entityId: caseId },
+            ...(hearingIds.length > 0
+              ? [{ entityType: 'Hearing', entityId: { in: hearingIds } }]
+              : []),
+          ],
+        },
+      })
+      .catch(() => null);
+
+    await this.prisma.case.delete({ where: { id: caseId } });
+
+    await this.recordAudit(organizationId, userId, 'CASE_DELETED', caseId, {
+      caseNumber: existing.caseNumber,
+      title: existing.title,
+      clientId: existing.clientId,
+    });
+
+    return { deleted: true, id: caseId };
+  }
+
+  private parseCaseHearingDate(value: string): Date {
+    const trimmed = String(value).trim();
+    return trimmed.includes('T')
+      ? new Date(trimmed)
+      : new Date(`${trimmed.slice(0, 10)}T10:00:00.000Z`);
+  }
+
+  /**
+   * Keep the primary SCHEDULED Calendar Hearing aligned when a case's nextHearingDate
+   * is updated or cleared from Case Edit.
+   */
+  private async syncLinkedHearing(
+    organizationId: string,
+    userId: string,
+    updatedCase: {
+      id: string;
+      title: string;
+      court: string;
+      judge: string | null;
+    },
+    nextHearingDate: string | null,
+  ) {
+    const scheduledHearings = await this.prisma.hearing.findMany({
+      where: { organizationId, caseId: updatedCase.id, status: HearingStatus.SCHEDULED },
+      orderBy: { date: 'asc' },
+    });
+
+    if (nextHearingDate === null) {
+      if (scheduledHearings.length === 0) return;
+      const ids = scheduledHearings.map((item) => item.id);
+      await this.prisma.hearing.updateMany({
+        where: { id: { in: ids } },
+        data: { status: HearingStatus.CANCELLED },
+      });
+      await this.prisma.notification
+        .deleteMany({
+          where: {
+            organizationId,
+            type: NotificationType.HEARING_REMINDER,
+            entityType: 'Hearing',
+            entityId: { in: ids },
+          },
+        })
+        .catch(() => null);
+      return;
+    }
+
+    const parsedDate = this.parseCaseHearingDate(nextHearingDate);
+    if (Number.isNaN(parsedDate.getTime())) return;
+
+    const primary =
+      scheduledHearings.find((item) => item.purpose === 'Scheduled on case creation') ??
+      scheduledHearings[0];
+
+    if (primary) {
+      const nextTitle = primary.title.endsWith(' — Hearing')
+        ? `${updatedCase.title} — Hearing`
+        : primary.title;
+      await this.prisma.hearing.update({
+        where: { id: primary.id },
+        data: {
+          title: nextTitle,
+          court: updatedCase.court,
+          judge: updatedCase.judge,
+          date: parsedDate,
+        },
+      });
+      const updatedNotif = await this.prisma.notification
+        .updateMany({
+          where: {
+            organizationId,
+            type: NotificationType.HEARING_REMINDER,
+            entityType: 'Hearing',
+            entityId: primary.id,
+          },
+          data: {
+            title: `Hearing: ${nextTitle}`,
+            body: `${updatedCase.title} at ${updatedCase.court} on ${parsedDate.toISOString().slice(0, 10)}`,
+            scheduledFor: parsedDate,
+            isRead: false,
+          },
+        })
+        .catch(() => ({ count: 0 }));
+
+      if (!updatedNotif || updatedNotif.count === 0) {
+        await this.prisma.notification
+          .create({
+            data: {
+              organizationId,
+              userId,
+              type: NotificationType.HEARING_REMINDER,
+              title: `Hearing: ${nextTitle}`,
+              body: `${updatedCase.title} at ${updatedCase.court} on ${parsedDate.toISOString().slice(0, 10)}`,
+              entityType: 'Hearing',
+              entityId: primary.id,
+              scheduledFor: parsedDate,
+            },
+          })
+          .catch(() => null);
+      }
+      return;
+    }
+
+    const createdHearing = await this.prisma.hearing.create({
+      data: {
+        organizationId,
+        caseId: updatedCase.id,
+        title: `${updatedCase.title} — Hearing`,
+        court: updatedCase.court,
+        judge: updatedCase.judge,
+        date: parsedDate,
+        status: HearingStatus.SCHEDULED,
+        purpose: 'Scheduled via case details',
+      },
+    });
+    await this.prisma.notification
+      .create({
+        data: {
+          organizationId,
+          userId,
+          type: NotificationType.HEARING_REMINDER,
+          title: `Hearing: ${createdHearing.title}`,
+          body: `${updatedCase.title} at ${updatedCase.court} on ${parsedDate.toISOString().slice(0, 10)}`,
+          entityType: 'Hearing',
+          entityId: createdHearing.id,
+          scheduledFor: parsedDate,
+        },
+      })
+      .catch(() => null);
   }
 
   /**

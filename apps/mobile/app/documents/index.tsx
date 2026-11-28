@@ -21,6 +21,7 @@ import { FilterPills } from '../../src/components/ui/FilterPills';
 import { DocumentCard } from '../../src/components/ui/DocumentCard';
 import { SearchBar } from '../../src/components/ui/SearchBar';
 import { AppButton } from '../../src/components/ui/AppButton';
+import { ActionSheetModal } from '../../src/components/ui/ActionSheetModal';
 import {
   DOCUMENT_CATEGORIES,
   DocumentItem,
@@ -43,6 +44,7 @@ export default function DocumentsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
@@ -153,17 +155,7 @@ export default function DocumentsScreen() {
   };
 
   const handleDocOptions = (doc: DocumentItem) => {
-    Alert.alert(doc.fileName, `${formatFileSize(doc.fileSize)} • ${doc.category ?? 'Document'}`, [
-      { text: 'Open / Share File', onPress: () => void handleDownloadAndShare(doc) },
-      ...(doc.caseId
-        ? [{ text: 'View Linked Case', onPress: () => router.push(`/cases/${doc.caseId}`) }]
-        : []),
-      ...(doc.clientId
-        ? [{ text: 'View Linked Client', onPress: () => router.push(`/clients/${doc.clientId}`) }]
-        : []),
-      { text: 'Delete', style: 'destructive', onPress: () => handleDelete(doc) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setSelectedDoc(doc);
   };
 
   const renderBody = () => {
@@ -303,6 +295,52 @@ export default function DocumentsScreen() {
         >
           <Ionicons name="add" size={26} color={colors.onPrimary} />
         </TouchableOpacity>
+
+        <ActionSheetModal
+          visible={Boolean(selectedDoc)}
+          title={selectedDoc?.fileName ?? 'Document'}
+          subtitle={
+            selectedDoc
+              ? `${formatFileSize(selectedDoc.fileSize)} • ${selectedDoc.category ?? 'Document'}`
+              : undefined
+          }
+          onClose={() => setSelectedDoc(null)}
+          options={
+            selectedDoc
+              ? [
+                  {
+                    label: 'Open / Share File',
+                    icon: 'share-outline',
+                    onPress: () => void handleDownloadAndShare(selectedDoc),
+                  },
+                  ...(selectedDoc.caseId
+                    ? [
+                        {
+                          label: 'View Linked Case',
+                          icon: 'briefcase-outline' as const,
+                          onPress: () => router.push(`/cases/${selectedDoc.caseId}`),
+                        },
+                      ]
+                    : []),
+                  ...(selectedDoc.clientId
+                    ? [
+                        {
+                          label: 'View Linked Client',
+                          icon: 'person-outline' as const,
+                          onPress: () => router.push(`/clients/${selectedDoc.clientId}`),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: 'Delete Document',
+                    icon: 'trash-outline',
+                    destructive: true,
+                    onPress: () => handleDelete(selectedDoc),
+                  },
+                ]
+              : []
+          }
+        />
       </View>
     </SafeAreaView>
   );
