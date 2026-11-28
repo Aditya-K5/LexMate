@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
@@ -12,7 +11,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
 import { AppButton } from '../../src/components/ui/AppButton';
@@ -29,6 +28,8 @@ import {
 export default function HearingDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [hearing, setHearing] = useState<HearingItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -98,7 +99,7 @@ export default function HearingDetailsScreen() {
         <View style={styles.container}>
           <ScreenHeader title="Hearing Details" centeredTitle showBack />
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.stateText}>Loading hearing…</Text>
           </View>
         </View>
@@ -112,7 +113,7 @@ export default function HearingDetailsScreen() {
         <View style={styles.container}>
           <ScreenHeader title="Hearing Details" centeredTitle showBack />
           <View style={styles.center}>
-            <Ionicons name="alert-circle" size={38} color={COLORS.red} />
+            <Ionicons name="alert-circle" size={38} color={colors.red} />
             <Text style={styles.stateTitle}>Could not load hearing</Text>
             <Text style={styles.stateText}>{error ?? 'Hearing not found'}</Text>
             <AppButton
@@ -136,7 +137,7 @@ export default function HearingDetailsScreen() {
           showBack
           rightAction={
             <TouchableOpacity onPress={() => router.push(`/calendar/edit?id=${hearing.id}`)}>
-              <Ionicons name="create-outline" size={22} color={COLORS.textPrimary} />
+              <Ionicons name="create-outline" size={22} color={colors.textPrimary} />
             </TouchableOpacity>
           }
         />
@@ -151,7 +152,7 @@ export default function HearingDetailsScreen() {
                 setIsRefreshing(true);
                 void loadHearing('refresh');
               }}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -191,7 +192,7 @@ export default function HearingDetailsScreen() {
                   <Text style={styles.detailRow}>Client: {hearing.case.client.name}</Text>
                 ) : null}
               </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </View>
           </TouchableOpacity>
 
@@ -227,7 +228,7 @@ export default function HearingDetailsScreen() {
           <AppButton
             title="Delete Hearing"
             variant="outline"
-            textStyle={{ color: COLORS.red }}
+            textStyle={{ color: colors.red }}
             onPress={confirmDelete}
             style={styles.deleteBtn}
           />
@@ -237,7 +238,7 @@ export default function HearingDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },
@@ -250,14 +251,14 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   heroTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'flex-start' as const,
     gap: SPACING.sm,
     marginBottom: SPACING.xs,
   },
-  heroTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: COLORS.textPrimary },
-  heroDate: { fontSize: 14, fontWeight: '600', color: COLORS.blue },
+  heroTitle: { flex: 1, fontSize: 18, fontWeight: '800' as const, color: COLORS.textPrimary },
+  heroDate: { fontSize: 14, fontWeight: '600' as const, color: COLORS.blue },
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
@@ -269,20 +270,20 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textSecondary,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
     letterSpacing: 0.4,
     marginBottom: 4,
   },
-  caseLinkRow: { flexDirection: 'row', alignItems: 'center' },
-  caseTitle: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
+  caseLinkRow: { flexDirection: 'row' as const, alignItems: 'center' as const },
+  caseTitle: { fontSize: 15, fontWeight: '700' as const, color: COLORS.textPrimary },
   detailRow: { fontSize: 13, color: COLORS.textSecondary, lineHeight: 19 },
-  actionsGrid: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xs },
+  actionsGrid: { flexDirection: 'row' as const, gap: SPACING.sm, marginTop: SPACING.xs },
   gridBtn: { flex: 1 },
   deleteBtn: { marginTop: SPACING.md },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm },
-  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
-  stateText: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center' },
+  center: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, gap: SPACING.sm },
+  stateTitle: { fontSize: 16, fontWeight: '700' as const, color: COLORS.textPrimary },
+  stateText: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center' as const },
   retryBtn: { marginTop: SPACING.sm, minWidth: 120 },
 });

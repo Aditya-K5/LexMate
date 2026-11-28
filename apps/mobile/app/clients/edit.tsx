@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, ActivityIndicator, Text } from 'react-native';
+import { View, ScrollView, ActivityIndicator, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import { SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { ClientForm, ClientFormValues } from '../../src/components/forms/ClientForm';
 import { ClientDetail, clientsService } from '../../src/services/clients.service';
@@ -10,6 +10,8 @@ import { ClientDetail, clientsService } from '../../src/services/clients.service
 export default function EditClientScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -67,7 +69,7 @@ export default function EditClientScreen() {
 
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.loadingText}>Loading client…</Text>
           </View>
         ) : (
@@ -99,10 +101,10 @@ export default function EditClientScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm },
+  center: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, gap: SPACING.sm },
   loadingText: { fontSize: 13, color: COLORS.textSecondary },
 });

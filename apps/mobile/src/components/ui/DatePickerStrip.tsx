@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { RADIUS, SPACING, ThemeColors, useThemedStyles } from '../../theme/useTheme';
 
 export interface DayItem {
   dayName: string; // "Mon", "Tue", etc.
@@ -19,6 +19,8 @@ export const DatePickerStrip: React.FC<DatePickerStripProps> = ({
   selectedDate,
   onSelectDate,
 }) => {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.container}>
       {days.map((item) => {
@@ -30,12 +32,7 @@ export const DatePickerStrip: React.FC<DatePickerStripProps> = ({
             onPress={() => onSelectDate(item.dateString)}
             activeOpacity={0.7}
           >
-            <Text
-              style={[
-                styles.dayName,
-                isSelected ? styles.selectedText : styles.unselectedName,
-              ]}
-            >
+            <Text style={[styles.dayName, isSelected ? styles.selectedText : styles.unselectedName]}>
               {item.dayName}
             </Text>
             <Text
@@ -53,10 +50,10 @@ export const DatePickerStrip: React.FC<DatePickerStripProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   container: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
     marginVertical: SPACING.md,
   },
   dayCard: {
@@ -67,8 +64,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginHorizontal: 3,
   },
   selectedDayCard: {
@@ -82,15 +79,15 @@ const styles = StyleSheet.create({
   },
   dayName: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '500' as const,
     marginBottom: 4,
   },
   dayNumber: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   selectedText: {
-    color: COLORS.textInverse,
+    color: COLORS.onPrimary,
   },
   unselectedName: {
     color: COLORS.textSecondary,

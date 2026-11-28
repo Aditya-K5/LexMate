@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -11,7 +10,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { SearchBar } from '../../src/components/ui/SearchBar';
 import { AvatarCircle } from '../../src/components/ui/AvatarCircle';
 import { AppButton } from '../../src/components/ui/AppButton';
@@ -23,6 +22,8 @@ import {
 
 export default function ClientsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [clients, setClients] = useState<ClientListItem[]>([]);
@@ -74,7 +75,7 @@ export default function ClientsScreen() {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.stateText}>Loading clients…</Text>
         </View>
       );
@@ -83,7 +84,7 @@ export default function ClientsScreen() {
     if (error) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={36} color={colors.red} />
           <Text style={styles.stateTitle}>Could not load clients</Text>
           <Text style={styles.stateText}>{error}</Text>
           <AppButton
@@ -103,7 +104,7 @@ export default function ClientsScreen() {
           <Ionicons
             name={hasSearch ? 'search-outline' : 'people-outline'}
             size={40}
-            color={COLORS.textMuted}
+            color={colors.textMuted}
           />
           <Text style={styles.stateTitle}>
             {hasSearch ? 'No clients found' : 'No clients yet'}
@@ -148,7 +149,7 @@ export default function ClientsScreen() {
               {client.activeCasesCount} {client.activeCasesCount === 1 ? 'Case' : 'Cases'}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </View>
       </TouchableOpacity>
     ));
@@ -164,7 +165,7 @@ export default function ClientsScreen() {
             onPress={() => router.push('/clients/new')}
             activeOpacity={0.8}
           >
-            <Ionicons name="add" size={22} color={COLORS.textInverse} />
+            <Ionicons name="add" size={22} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -182,7 +183,7 @@ export default function ClientsScreen() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={onRefresh}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -193,23 +194,23 @@ export default function ClientsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     paddingVertical: SPACING.sm,
   },
-  title: { fontSize: 24, fontWeight: '800', color: COLORS.textPrimary },
+  title: { fontSize: 24, fontWeight: '800' as const, color: COLORS.textPrimary },
   addButton: {
     width: 38,
     height: 38,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   listContent: {
     paddingVertical: SPACING.sm,
@@ -217,8 +218,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   clientCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
   clientInfo: { flex: 1, marginLeft: SPACING.md, marginRight: SPACING.sm },
   clientName: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginBottom: 2,
   },
@@ -239,31 +240,31 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   clientPhone: { fontSize: 11, color: COLORS.textMuted },
-  rightColumn: { alignItems: 'flex-end', gap: SPACING.sm },
+  rightColumn: { alignItems: 'flex-end' as const, gap: SPACING.sm },
   badge: {
     backgroundColor: COLORS.surfaceSubtle,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 3,
     borderRadius: RADIUS.full,
   },
-  badgeText: { fontSize: 10, fontWeight: '700', color: COLORS.textPrimary },
+  badgeText: { fontSize: 10, fontWeight: '700' as const, color: COLORS.textPrimary },
   stateContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: SPACING.xxxl * 2,
     gap: SPACING.sm,
   },
   stateTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginTop: SPACING.xs,
   },
   stateText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   actionBtn: { marginTop: SPACING.sm, minWidth: 140 },

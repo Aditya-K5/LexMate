@@ -3,12 +3,11 @@ import {
   View,
   Text,
   TextInput,
-  StyleSheet,
   TextInputProps,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 
 interface AppTextInputProps extends TextInputProps {
   label?: string;
@@ -26,6 +25,8 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
   style,
   ...props
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -43,7 +44,7 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
         {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
         <TextInput
           style={[styles.input, multiline && styles.multilineInput, style]}
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={colors.textMuted}
           secureTextEntry={isPassword && !showPassword}
           multiline={multiline}
           onFocus={() => setIsFocused(true)}
@@ -59,7 +60,7 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
             <Ionicons
               name={showPassword ? 'eye-off-outline' : 'eye-outline'}
               size={20}
-              color={COLORS.textMuted}
+              color={colors.textMuted}
             />
           </TouchableOpacity>
         )}
@@ -69,19 +70,19 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   container: {
     marginBottom: SPACING.md,
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
     marginBottom: 6,
   },
   inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -92,7 +93,7 @@ const styles = StyleSheet.create({
   multilineContainer: {
     height: undefined,
     minHeight: 96,
-    alignItems: 'flex-start',
+    alignItems: 'flex-start' as const,
     paddingVertical: SPACING.xs,
   },
   inputFocused: {
@@ -111,12 +112,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: COLORS.textPrimary,
-    height: '100%',
+    height: '100%' as const,
   },
   multilineInput: {
     height: undefined,
     minHeight: 84,
-    textAlignVertical: 'top',
+    textAlignVertical: 'top' as const,
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.sm,
   },

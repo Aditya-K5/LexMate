@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 import { AppTextInput } from '../ui/AppTextInput';
 import { AppButton } from '../ui/AppButton';
 
@@ -40,6 +40,8 @@ export const ClientForm: React.FC<ClientFormProps> = ({
   submitLabel,
   onSubmit,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [values, setValues] = useState<ClientFormValues>({
     ...DEFAULT_VALUES,
     ...initialValues,
@@ -80,7 +82,7 @@ export const ClientForm: React.FC<ClientFormProps> = ({
     <View style={styles.container}>
       {errorMessage && (
         <View style={styles.errorBanner}>
-          <Ionicons name="alert-circle" size={16} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={16} color={colors.red} />
           <Text style={styles.errorBannerText}>{errorMessage}</Text>
         </View>
       )}
@@ -149,13 +151,13 @@ export const ClientForm: React.FC<ClientFormProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   container: {
     paddingTop: SPACING.sm,
   },
   errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.sm,
     backgroundColor: COLORS.redLight,
     borderRadius: RADIUS.md,
@@ -166,11 +168,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     color: COLORS.redDark,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   multilineInput: {
     minHeight: 72,
-    textAlignVertical: 'top',
+    textAlignVertical: 'top' as const,
     paddingTop: SPACING.md,
   },
   submitButton: {

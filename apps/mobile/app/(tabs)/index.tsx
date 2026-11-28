@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -10,7 +9,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { AvatarCircle } from '../../src/components/ui/AvatarCircle';
 import { SearchBar } from '../../src/components/ui/SearchBar';
 import { StatCard } from '../../src/components/ui/StatCard';
@@ -36,6 +35,8 @@ const formatCompactAmount = (amount: number): string => {
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { user } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -145,7 +146,7 @@ export default function DashboardScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={COLORS.primary}
+            tintColor={colors.primary}
           />
         }
       >
@@ -163,7 +164,7 @@ export default function DashboardScreen() {
             onPress={() => router.push('/notifications')}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="notifications-outline" size={20} color={COLORS.textPrimary} />
+            <Ionicons name="notifications-outline" size={20} color={colors.textPrimary} />
             {unreadCount > 0 && (
               <View style={styles.unreadBadge}>
                 <Text style={styles.unreadBadgeText}>
@@ -187,25 +188,25 @@ export default function DashboardScreen() {
           <StatCard
             value={stats.hearings}
             label="Hearings"
-            color={COLORS.blue}
+            color={colors.blue}
             onPress={() => router.push('/(tabs)/calendar')}
           />
           <StatCard
             value={stats.deadlines}
             label="Deadlines"
-            color={COLORS.red}
+            color={colors.red}
             onPress={() => router.push('/tasks')}
           />
           <StatCard
             value={stats.tasks}
             label="Tasks"
-            color={COLORS.green}
+            color={colors.green}
             onPress={() => router.push('/tasks')}
           />
           <StatCard
             value={stats.pendingAmount}
             label="Pending"
-            color={COLORS.amber}
+            color={colors.amber}
             onPress={() => router.push('/payments')}
           />
         </View>
@@ -236,7 +237,7 @@ export default function DashboardScreen() {
               }`}
               badgeLabel={HEARING_STATUS_LABELS[hearing.status]}
               badgeVariant={hearingStatusVariant(hearing.status)}
-              accentColor={COLORS.blue}
+              accentColor={colors.blue}
               onPress={() => router.push(`/calendar/${hearing.id}`)}
             />
           ))
@@ -288,7 +289,7 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1 },
   scrollContent: {
@@ -297,22 +298,22 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: SPACING.sm,
   },
   profileRow: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.md,
     marginRight: SPACING.sm,
   },
   userNameText: {
     flex: 1,
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     includeFontPadding: false,
   },
@@ -323,32 +324,32 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   unreadBadge: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: 4,
     right: 4,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
     backgroundColor: COLORS.red,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingHorizontal: 3,
   },
-  unreadBadgeText: { fontSize: 9, fontWeight: '800', color: COLORS.textInverse },
-  statsRow: { flexDirection: 'row', gap: SPACING.sm, marginVertical: SPACING.md },
+  unreadBadgeText: { fontSize: 9, fontWeight: '800' as const, color: COLORS.textInverse },
+  statsRow: { flexDirection: 'row' as const, gap: SPACING.sm, marginVertical: SPACING.md },
   sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginTop: SPACING.md,
     marginBottom: SPACING.md,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
-  viewAllText: { fontSize: 13, fontWeight: '600', color: COLORS.blue },
+  sectionTitle: { fontSize: 16, fontWeight: '700' as const, color: COLORS.textPrimary },
+  viewAllText: { fontSize: 13, fontWeight: '600' as const, color: COLORS.blue },
   emptyCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
@@ -359,9 +360,9 @@ const styles = StyleSheet.create({
   },
   emptyText: { fontSize: 13, color: COLORS.textSecondary },
   deadlinesCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -370,9 +371,9 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
     gap: SPACING.sm,
   },
-  deadlineLeft: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, flex: 1 },
+  deadlineLeft: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.md, flex: 1 },
   redDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.red },
-  deadlineTitle: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 2 },
+  deadlineTitle: { fontSize: 14, fontWeight: '700' as const, color: COLORS.textPrimary, marginBottom: 2 },
   deadlineSubtitle: { fontSize: 12, color: COLORS.textSecondary },
-  todayTag: { fontSize: 12, fontWeight: '700', color: COLORS.red },
+  todayTag: { fontSize: 12, fontWeight: '700' as const, color: COLORS.red },
 });

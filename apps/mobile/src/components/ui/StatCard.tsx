@@ -1,6 +1,6 @@
 import React from 'react';
-import { Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { Text, TouchableOpacity } from 'react-native';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 
 interface StatCardProps {
   value: string | number;
@@ -12,9 +12,12 @@ interface StatCardProps {
 export const StatCard: React.FC<StatCardProps> = ({
   value,
   label,
-  color = COLORS.primary,
+  color,
   onPress,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <TouchableOpacity
       style={styles.card}
@@ -22,13 +25,13 @@ export const StatCard: React.FC<StatCardProps> = ({
       activeOpacity={onPress ? 0.7 : 1}
       disabled={!onPress}
     >
-      <Text style={[styles.value, { color }]}>{value}</Text>
+      <Text style={[styles.value, { color: color ?? colors.primary }]}>{value}</Text>
       <Text style={styles.label}>{label}</Text>
     </TouchableOpacity>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   card: {
     flex: 1,
     backgroundColor: COLORS.surface,
@@ -37,17 +40,17 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   value: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     marginBottom: 4,
   },
   label: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '500' as const,
     color: COLORS.textSecondary,
   },
 });

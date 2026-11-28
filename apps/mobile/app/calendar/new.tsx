@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import { SPACING, ThemeColors, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { HearingForm, HearingFormValues } from '../../src/components/forms/HearingForm';
 import { CaseListItem, casesService } from '../../src/services/cases.service';
@@ -10,6 +10,7 @@ import { hearingsService } from '../../src/services/hearings.service';
 
 export default function NewHearingScreen() {
   const router = useRouter();
+  const styles = useThemedStyles(createStyles);
   const { date, caseId } = useLocalSearchParams<{ date?: string; caseId?: string }>();
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [isLoadingCases, setIsLoadingCases] = useState(true);
@@ -86,7 +87,7 @@ export default function NewHearingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },

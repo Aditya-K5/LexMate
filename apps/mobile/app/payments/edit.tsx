@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, ActivityIndicator, Text } from 'react-native';
+import { View, ScrollView, ActivityIndicator, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import { SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { PaymentForm, PaymentFormValues } from '../../src/components/forms/PaymentForm';
 import { CaseListItem, casesService } from '../../src/services/cases.service';
@@ -11,6 +11,8 @@ import { PaymentItem, paymentsService } from '../../src/services/payments.servic
 export default function EditPaymentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [payment, setPayment] = useState<PaymentItem | null>(null);
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,7 +73,7 @@ export default function EditPaymentScreen() {
         <ScreenHeader title="Edit Invoice" showBack />
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.loadingText}>Loading invoice…</Text>
           </View>
         ) : (
@@ -108,10 +110,10 @@ export default function EditPaymentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm },
+  center: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, gap: SPACING.sm },
   loadingText: { fontSize: 13, color: COLORS.textSecondary },
 });

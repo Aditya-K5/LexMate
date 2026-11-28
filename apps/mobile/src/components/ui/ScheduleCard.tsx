@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 import { StatusBadge, StatusVariant } from './StatusBadge';
 
 interface ScheduleCardProps {
@@ -17,9 +17,12 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
   subtitle,
   badgeLabel,
   badgeVariant,
-  accentColor = COLORS.blue,
+  accentColor,
   onPress,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <TouchableOpacity
       style={styles.card}
@@ -27,7 +30,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
       activeOpacity={onPress ? 0.7 : 1}
       disabled={!onPress}
     >
-      <View style={[styles.accentBar, { backgroundColor: accentColor }]} />
+      <View style={[styles.accentBar, { backgroundColor: accentColor ?? colors.blue }]} />
       <View style={styles.content}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
@@ -41,10 +44,10 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -64,7 +67,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginBottom: 3,
   },

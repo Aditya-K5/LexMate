@@ -3,11 +3,10 @@ import {
   TouchableOpacity,
   Text,
   ActivityIndicator,
-  StyleSheet,
   ViewStyle,
   TextStyle,
 } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'darkOutline';
 
@@ -32,6 +31,9 @@ export const AppButton: React.FC<AppButtonProps> = ({
   textStyle,
   icon,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const getContainerStyle = () => {
     switch (variant) {
       case 'secondary':
@@ -53,11 +55,19 @@ export const AppButton: React.FC<AppButtonProps> = ({
       case 'outline':
         return styles.outlineText;
       case 'darkOutline':
+        return styles.darkOutlineText;
       case 'primary':
       default:
         return styles.primaryText;
     }
   };
+
+  const spinnerColor =
+    variant === 'secondary' || variant === 'outline'
+      ? colors.primary
+      : variant === 'darkOutline'
+        ? colors.textInverse
+        : colors.onPrimary;
 
   return (
     <TouchableOpacity
@@ -72,10 +82,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
       activeOpacity={0.8}
     >
       {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={variant === 'secondary' || variant === 'outline' ? COLORS.primary : COLORS.textInverse}
-        />
+        <ActivityIndicator size="small" color={spinnerColor} />
       ) : (
         <>
           {icon}
@@ -88,13 +95,13 @@ export const AppButton: React.FC<AppButtonProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   base: {
     height: 50,
     borderRadius: RADIUS.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   primaryContainer: {
@@ -118,18 +125,21 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   textWithIcon: {
     marginLeft: SPACING.sm,
   },
   primaryText: {
-    color: COLORS.textInverse,
+    color: COLORS.onPrimary,
   },
   secondaryText: {
-    color: COLORS.primary,
+    color: COLORS.textPrimary,
   },
   outlineText: {
     color: COLORS.textPrimary,
+  },
+  darkOutlineText: {
+    color: COLORS.textInverse,
   },
 });

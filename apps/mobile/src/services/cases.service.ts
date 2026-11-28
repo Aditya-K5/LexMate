@@ -99,7 +99,7 @@ export interface CaseDetail extends CaseListItem {
 
 export interface CaseWritePayload {
   clientId: string;
-  caseNumber: string;
+  caseNumber?: string;
   caseType: string;
   court: string;
   title: string;
@@ -108,6 +108,42 @@ export interface CaseWritePayload {
   status?: CaseStatus;
   nextHearingDate?: string | null;
 }
+
+export const computeNextSequentialCaseNumber = (
+  existingCases: Iterable<{ caseNumber: string; createdAt?: string }>,
+  year = new Date().getFullYear(),
+): string => {
+  const prefix = `${year}-`;
+  let countInYear = 0;
+  let maxSuffix = 0;
+  const suffixRegex = new RegExp(`^${year}-(\\d+)$`);
+  const usedNumbers = new Set<string>();
+
+  for (const item of existingCases) {
+    usedNumbers.add(item.caseNumber);
+    if (item.createdAt) {
+      const d = new Date(item.createdAt);
+      if (!Number.isNaN(d.getTime()) && d.getFullYear() === year) {
+        countInYear += 1;
+      }
+    }
+    const match = suffixRegex.exec(item.caseNumber);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed) && parsed > maxSuffix) {
+        maxSuffix = parsed;
+      }
+    }
+  }
+
+  let nextSeq = Math.max(countInYear, maxSuffix) + 1;
+  let candidate = `${prefix}${String(nextSeq).padStart(3, '0')}`;
+  while (usedNumbers.has(candidate)) {
+    nextSeq += 1;
+    candidate = `${prefix}${String(nextSeq).padStart(3, '0')}`;
+  }
+  return candidate;
+};
 
 export interface ListCasesParams {
   search?: string;
@@ -320,13 +356,44 @@ export const casesService = {
     return hydrateCaseDetail(db, item);
   },
 
+  getNextCaseNumber: async (): Promise<string> => {
+    const year = new Date().getFullYear();
+    const db = await localDb.load();
+    const localCandidate = computeNextSequentialCaseNumber(Object.values(db.cases), year);
+    const { isAuthenticated } = useAuthStore.getState();
+
+    if (isAuthenticated) {
+      try {
+        const remote = await apiClient.get<{ caseNumber: string }>('/cases/next-number');
+        const suffixRegex = new RegExp(`^${year}-(\\d+)$`);
+        const remoteMatch = suffixRegex.exec(remote.caseNumber);
+        const localMatch = suffixRegex.exec(localCandidate);
+        if (remoteMatch && localMatch) {
+          const bestSeq = Math.max(
+            Number.parseInt(remoteMatch[1], 10),
+            Number.parseInt(localMatch[1], 10),
+          );
+          return `${year}-${String(bestSeq).padStart(3, '0')}`;
+        }
+        return remote.caseNumber;
+      } catch {
+        // Offline or unreachable — fall back to local calculation
+      }
+    }
+
+    return localCandidate;
+  },
+
   create: async (payload: CaseWritePayload): Promise<CaseListItem> => {
     const now = new Date().toISOString();
     const localId = `loc_case_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const explicitCaseNumber = payload.caseNumber?.trim();
 
     const { created, resolvedClientId } = await localDb.update((db) => {
       const targetClientId = localDb.resolveId(db, payload.clientId) ?? payload.clientId;
       const client = db.clients[targetClientId];
+      const assignedCaseNumber =
+        explicitCaseNumber || computeNextSequentialCaseNumber(Object.values(db.cases));
 
       const nextHearingIso = payload.nextHearingDate
         ? payload.nextHearingDate.includes('T')
@@ -337,7 +404,7 @@ export const casesService = {
       db.cases[localId] = {
         id: localId,
         clientId: targetClientId,
-        caseNumber: payload.caseNumber.trim(),
+        caseNumber: assignedCaseNumber,
         caseType: payload.caseType.trim(),
         court: payload.court.trim(),
         judge: payload.judge?.trim() || null,
@@ -362,7 +429,7 @@ export const casesService = {
           status: 'SCHEDULED',
           purpose: 'Scheduled on case creation',
           caseTitleFallback: payload.title.trim(),
-          caseNumberFallback: payload.caseNumber.trim(),
+          caseNumberFallback: assignedCaseNumber,
           caseTypeFallback: payload.caseType.trim(),
           createdAt: now,
           updatedAt: now,
@@ -381,7 +448,7 @@ export const casesService = {
       payload: {
         ...payload,
         clientId: resolvedClientId,
-        caseNumber: payload.caseNumber.trim(),
+        ...(explicitCaseNumber ? { caseNumber: explicitCaseNumber } : { caseNumber: undefined }),
         caseType: payload.caseType.trim(),
         court: payload.court.trim(),
         title: payload.title.trim(),

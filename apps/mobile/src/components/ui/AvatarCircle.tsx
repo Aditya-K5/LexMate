@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
-import { COLORS } from '../../theme/tokens';
+import { View, Text, Image } from 'react-native';
+import { ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 
 interface AvatarCircleProps {
   initials: string;
@@ -14,9 +14,12 @@ export const AvatarCircle: React.FC<AvatarCircleProps> = ({
   initials,
   imageUri,
   size = 44,
-  backgroundColor = COLORS.primary,
-  textColor = COLORS.textInverse,
+  backgroundColor,
+  textColor,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   if (imageUri) {
     return (
       <Image
@@ -41,7 +44,7 @@ export const AvatarCircle: React.FC<AvatarCircleProps> = ({
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor,
+          backgroundColor: backgroundColor ?? colors.primary,
         },
       ]}
     >
@@ -49,7 +52,7 @@ export const AvatarCircle: React.FC<AvatarCircleProps> = ({
         style={[
           styles.text,
           {
-            color: textColor,
+            color: textColor ?? colors.onPrimary,
             fontSize: size * 0.38,
           },
         ]}
@@ -60,16 +63,16 @@ export const AvatarCircle: React.FC<AvatarCircleProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   avatar: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   image: {
     backgroundColor: COLORS.surfaceSubtle,
   },
   text: {
-    fontWeight: '700',
+    fontWeight: '700' as const,
     letterSpacing: 0.5,
   },
 });

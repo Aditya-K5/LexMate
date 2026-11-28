@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   Linking,
@@ -13,7 +12,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { AvatarCircle } from '../../src/components/ui/AvatarCircle';
 import { SegmentedTabs } from '../../src/components/ui/SegmentedTabs';
@@ -37,6 +36,8 @@ import { paymentStatusVariant } from '../../src/services/payments.service';
 export default function ClientProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [activeTab, setActiveTab] = useState('Overview');
 
   const [client, setClient] = useState<ClientDetail | null>(null);
@@ -140,7 +141,7 @@ export default function ClientProfileScreen() {
         <View style={styles.container}>
           <ScreenHeader title="Client Profile" centeredTitle showBack />
           <View style={styles.stateCenter}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.stateText}>Loading client profile…</Text>
           </View>
         </View>
@@ -154,7 +155,7 @@ export default function ClientProfileScreen() {
         <View style={styles.container}>
           <ScreenHeader title="Client Profile" centeredTitle showBack />
           <View style={styles.stateCenter}>
-            <Ionicons name="alert-circle" size={38} color={COLORS.red} />
+            <Ionicons name="alert-circle" size={38} color={colors.red} />
             <Text style={styles.stateTitle}>Could not load client</Text>
             <Text style={styles.stateText}>{error ?? 'Client not found'}</Text>
             <AppButton
@@ -184,7 +185,7 @@ export default function ClientProfileScreen() {
               onPress={handleMoreOptions}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="ellipsis-horizontal" size={20} color={COLORS.textPrimary} />
+              <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
             </TouchableOpacity>
           }
         />
@@ -199,7 +200,7 @@ export default function ClientProfileScreen() {
                 setIsRefreshing(true);
                 void loadClient('refresh');
               }}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -219,7 +220,7 @@ export default function ClientProfileScreen() {
           {/* Quick Action Buttons */}
           <View style={styles.actionsRow}>
             <TouchableOpacity style={styles.actionBtn} onPress={handleCall} activeOpacity={0.7}>
-              <Ionicons name="call-outline" size={16} color={COLORS.textPrimary} />
+              <Ionicons name="call-outline" size={16} color={colors.textPrimary} />
               <Text style={styles.actionBtnText}>Call</Text>
             </TouchableOpacity>
 
@@ -228,12 +229,12 @@ export default function ClientProfileScreen() {
               onPress={handleWhatsApp}
               activeOpacity={0.7}
             >
-              <Ionicons name="chatbubble-outline" size={16} color={COLORS.textPrimary} />
+              <Ionicons name="chatbubble-outline" size={16} color={colors.textPrimary} />
               <Text style={styles.actionBtnText}>WhatsApp</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.actionBtn} onPress={handleEmail} activeOpacity={0.7}>
-              <Ionicons name="mail-outline" size={16} color={COLORS.textPrimary} />
+              <Ionicons name="mail-outline" size={16} color={colors.textPrimary} />
               <Text style={styles.actionBtnText}>Email</Text>
             </TouchableOpacity>
           </View>
@@ -288,14 +289,14 @@ export default function ClientProfileScreen() {
               <View style={styles.paymentsRow}>
                 <View style={styles.paymentCard}>
                   <Text style={styles.paymentLabel}>Total Due</Text>
-                  <Text style={[styles.paymentValue, { color: COLORS.red }]}>
+                  <Text style={[styles.paymentValue, { color: colors.red }]}>
                     {formatCaseCurrency(client.financialSummary?.totalDue ?? 0, currency)}
                   </Text>
                 </View>
 
                 <View style={styles.paymentCard}>
                   <Text style={styles.paymentLabel}>Total Paid</Text>
-                  <Text style={[styles.paymentValue, { color: COLORS.green }]}>
+                  <Text style={[styles.paymentValue, { color: colors.green }]}>
                     {formatCaseCurrency(client.financialSummary?.totalPaid ?? 0, currency)}
                   </Text>
                 </View>
@@ -362,7 +363,7 @@ export default function ClientProfileScreen() {
                       <Text
                         style={[
                           styles.paymentValue,
-                          { color: p.status === 'PAID' ? COLORS.green : COLORS.red },
+                          { color: p.status === 'PAID' ? colors.green : colors.red },
                         ]}
                       >
                         {formatCaseCurrency(p.amount, p.currency)}
@@ -406,36 +407,36 @@ export default function ClientProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },
   profileHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     marginTop: SPACING.xs,
     marginBottom: SPACING.md,
   },
   nameBlock: { marginLeft: SPACING.md, flex: 1 },
   clientName: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     color: COLORS.textPrimary,
     marginBottom: 2,
   },
   clientCompany: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.primary,
     marginBottom: 2,
   },
   clientMeta: { fontSize: 13, color: COLORS.textSecondary, lineHeight: 18 },
-  actionsRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
+  actionsRow: { flexDirection: 'row' as const, gap: SPACING.sm, marginBottom: SPACING.md },
   actionBtn: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -443,7 +444,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     gap: 6,
   },
-  actionBtnText: { fontSize: 13, fontWeight: '600', color: COLORS.textPrimary },
+  actionBtnText: { fontSize: 13, fontWeight: '600' as const, color: COLORS.textPrimary },
   infoBox: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
@@ -456,17 +457,17 @@ const styles = StyleSheet.create({
   infoRow: { fontSize: 13, color: COLORS.textSecondary, lineHeight: 19 },
   sectionHeading: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginBottom: SPACING.sm,
   },
   tabHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     marginBottom: SPACING.sm,
   },
-  linkText: { fontSize: 13, fontWeight: '700', color: COLORS.blue },
+  linkText: { fontSize: 13, fontWeight: '700' as const, color: COLORS.blue },
   emptyNote: { fontSize: 13, color: COLORS.textSecondary, marginBottom: SPACING.md },
   caseCard: {
     backgroundColor: COLORS.surface,
@@ -477,20 +478,20 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   caseTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     marginBottom: 4,
   },
   caseTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     flex: 1,
     marginRight: SPACING.sm,
   },
   caseSubtitle: { fontSize: 12, color: COLORS.textSecondary },
-  paymentsRow: { flexDirection: 'row', gap: SPACING.sm },
+  paymentsRow: { flexDirection: 'row' as const, gap: SPACING.sm },
   paymentCard: {
     flex: 1,
     backgroundColor: COLORS.surface,
@@ -500,10 +501,10 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
   },
   paymentLabel: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 4 },
-  paymentValue: { fontSize: 18, fontWeight: '800' },
+  paymentValue: { fontSize: 18, fontWeight: '800' as const },
   invoiceCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -513,18 +514,18 @@ const styles = StyleSheet.create({
   },
   invoiceTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginBottom: 2,
   },
   invoiceSubtitle: { fontSize: 12, color: COLORS.textSecondary },
   stateCenter: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: SPACING.sm,
   },
-  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
-  stateText: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center' },
+  stateTitle: { fontSize: 16, fontWeight: '700' as const, color: COLORS.textPrimary },
+  stateText: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center' as const },
   retryBtn: { marginTop: SPACING.sm, minWidth: 120 },
 });

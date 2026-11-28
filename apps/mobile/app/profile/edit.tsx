@@ -4,7 +4,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -13,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { AvatarCircle } from '../../src/components/ui/AvatarCircle';
 import { AppTextInput } from '../../src/components/ui/AppTextInput';
@@ -22,6 +21,8 @@ import { useAuthStore } from '../../src/stores/auth.store';
 
 export default function EditProfileScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { user, isGuest, updateProfile } = useAuthStore();
 
   const [name, setName] = useState(user?.name || (isGuest ? 'Offline Advocate' : ''));
@@ -143,7 +144,7 @@ export default function EditProfileScreen() {
         >
           {errorMessage && (
             <View style={styles.errorBanner}>
-              <Ionicons name="alert-circle" size={16} color={COLORS.red} />
+              <Ionicons name="alert-circle" size={16} color={colors.red} />
               <Text style={styles.errorText}>{errorMessage}</Text>
             </View>
           )}
@@ -153,7 +154,7 @@ export default function EditProfileScreen() {
             <TouchableOpacity onPress={handleChoosePhotoOptions} activeOpacity={0.8}>
               <AvatarCircle initials={initials} imageUri={avatarUri} size={96} />
               <View style={styles.cameraBadge}>
-                <Ionicons name="camera" size={16} color={COLORS.textInverse} />
+                <Ionicons name="camera" size={16} color={colors.textInverse} />
               </View>
             </TouchableOpacity>
 
@@ -163,7 +164,7 @@ export default function EditProfileScreen() {
                 onPress={() => void clickPhotoWithCamera()}
                 activeOpacity={0.75}
               >
-                <Ionicons name="camera-outline" size={16} color={COLORS.blue} />
+                <Ionicons name="camera-outline" size={16} color={colors.blue} />
                 <Text style={styles.photoActionText}>Click Photo</Text>
               </TouchableOpacity>
 
@@ -172,7 +173,7 @@ export default function EditProfileScreen() {
                 onPress={() => void pickFromGallery()}
                 activeOpacity={0.75}
               >
-                <Ionicons name="images-outline" size={16} color={COLORS.primary} />
+                <Ionicons name="images-outline" size={16} color={colors.primary} />
                 <Text style={styles.photoActionText}>Gallery</Text>
               </TouchableOpacity>
 
@@ -182,7 +183,7 @@ export default function EditProfileScreen() {
                   onPress={() => setAvatarUri(null)}
                   activeOpacity={0.75}
                 >
-                  <Ionicons name="trash-outline" size={16} color={COLORS.red} />
+                  <Ionicons name="trash-outline" size={16} color={colors.red} />
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -215,17 +216,17 @@ export default function EditProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },
   avatarSection: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     marginTop: SPACING.md,
     marginBottom: SPACING.xl,
   },
   cameraBadge: {
-    position: 'absolute',
+    position: 'absolute' as const,
     right: 0,
     bottom: 0,
     width: 30,
@@ -234,18 +235,18 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.blue,
     borderWidth: 2,
     borderColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   photoActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.sm,
     marginTop: SPACING.md,
   },
   photoActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -256,7 +257,7 @@ const styles = StyleSheet.create({
   },
   photoActionText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
   },
   removeBtn: {
@@ -269,35 +270,35 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
     marginTop: SPACING.sm,
   },
   infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
   },
   infoLabel: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    fontWeight: '500',
+    fontWeight: '500' as const,
   },
   infoValue: {
     fontSize: 13,
     color: COLORS.textPrimary,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.sm,
     backgroundColor: COLORS.redLight,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     marginBottom: SPACING.md,
   },
-  errorText: { flex: 1, fontSize: 13, color: COLORS.redDark, fontWeight: '600' },
+  errorText: { flex: 1, fontSize: 13, color: COLORS.redDark, fontWeight: '600' as const },
   saveBtn: { marginTop: SPACING.xl },
 });

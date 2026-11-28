@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -12,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { FilterPills } from '../../src/components/ui/FilterPills';
 import { AppButton } from '../../src/components/ui/AppButton';
@@ -25,19 +24,29 @@ import { formatCaseDate } from '../../src/services/cases.service';
 
 const NOTIFICATION_FILTERS = ['All', 'Unread'] as const;
 
-const TYPE_META: Record<
-  NotificationType,
-  { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }
-> = {
-  HEARING_REMINDER: { icon: 'calendar-outline', color: COLORS.blue, bg: COLORS.blueLight },
-  TASK_DUE: { icon: 'checkbox-outline', color: COLORS.amberDark, bg: COLORS.amberLight },
-  PAYMENT_DUE: { icon: 'card-outline', color: COLORS.red, bg: COLORS.redLight },
-  CASE_ACTIVITY: { icon: 'briefcase-outline', color: COLORS.greenDark, bg: COLORS.greenLight },
-  SYSTEM: { icon: 'notifications-outline', color: COLORS.primary, bg: COLORS.surfaceSubtle },
+const getNotificationMeta = (
+  type: NotificationType,
+  colors: ThemeColors,
+): { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string } => {
+  switch (type) {
+    case 'HEARING_REMINDER':
+      return { icon: 'calendar-outline', color: colors.blue, bg: colors.blueLight };
+    case 'TASK_DUE':
+      return { icon: 'checkbox-outline', color: colors.amberDark, bg: colors.amberLight };
+    case 'PAYMENT_DUE':
+      return { icon: 'card-outline', color: colors.red, bg: colors.redLight };
+    case 'CASE_ACTIVITY':
+      return { icon: 'briefcase-outline', color: colors.greenDark, bg: colors.greenLight };
+    case 'SYSTEM':
+    default:
+      return { icon: 'notifications-outline', color: colors.primary, bg: colors.surfaceSubtle };
+  }
 };
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [filter, setFilter] = useState<string>('All');
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -116,7 +125,7 @@ export default function NotificationsScreen() {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.stateText}>Checking reminders…</Text>
         </View>
       );
@@ -125,7 +134,7 @@ export default function NotificationsScreen() {
     if (error) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={36} color={colors.red} />
           <Text style={styles.stateTitle}>Could not load notifications</Text>
           <Text style={styles.stateText}>{error}</Text>
           <AppButton
@@ -141,7 +150,7 @@ export default function NotificationsScreen() {
     if (items.length === 0) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="notifications-off-outline" size={40} color={COLORS.textMuted} />
+          <Ionicons name="notifications-off-outline" size={40} color={colors.textMuted} />
           <Text style={styles.stateTitle}>You're all caught up</Text>
           <Text style={styles.stateText}>
             Hearing alerts, task deadlines, and payment reminders will appear here.
@@ -151,7 +160,7 @@ export default function NotificationsScreen() {
     }
 
     return items.map((item) => {
-      const meta = TYPE_META[item.type] ?? TYPE_META.SYSTEM;
+      const meta = getNotificationMeta(item.type, colors);
       return (
         <TouchableOpacity
           key={item.id}
@@ -178,7 +187,7 @@ export default function NotificationsScreen() {
             onPress={() => void handleDismiss(item.id)}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="close" size={16} color={COLORS.textMuted} />
+            <Ionicons name="close" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         </TouchableOpacity>
       );
@@ -217,7 +226,7 @@ export default function NotificationsScreen() {
                 setIsRefreshing(true);
                 void loadNotifications('refresh');
               }}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -228,14 +237,14 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
-  markAllText: { fontSize: 13, fontWeight: '700', color: COLORS.blue },
+  markAllText: { fontSize: 13, fontWeight: '700' as const, color: COLORS.blue },
   listContent: { paddingVertical: SPACING.xs, paddingBottom: SPACING.xxl, flexGrow: 1 },
   card: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -252,27 +261,27 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   cardBody: { flex: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, marginBottom: 2 },
-  cardTitle: { flex: 1, fontSize: 14, fontWeight: '700', color: COLORS.textPrimary },
+  titleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, marginBottom: 2 },
+  cardTitle: { flex: 1, fontSize: 14, fontWeight: '700' as const, color: COLORS.textPrimary },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.blue },
   cardText: { fontSize: 12, color: COLORS.textSecondary, lineHeight: 17, marginBottom: 4 },
   cardDate: { fontSize: 11, color: COLORS.textMuted },
   stateContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: SPACING.xxxl * 2,
     gap: SPACING.sm,
   },
-  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateTitle: { fontSize: 16, fontWeight: '700' as const, color: COLORS.textPrimary },
   stateText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   retryBtn: { marginTop: SPACING.sm, minWidth: 120 },

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import { SPACING, ThemeColors, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { TaskForm, TaskFormValues } from '../../src/components/forms/TaskForm';
 import { CaseListItem, casesService } from '../../src/services/cases.service';
@@ -11,6 +11,7 @@ import { tasksService } from '../../src/services/tasks.service';
 
 export default function NewTaskScreen() {
   const router = useRouter();
+  const styles = useThemedStyles(createStyles);
   const { caseId, dueDate } = useLocalSearchParams<{ caseId?: string; dueDate?: string }>();
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [users, setUsers] = useState<OrgUserItem[]>([]);
@@ -81,7 +82,7 @@ export default function NewTaskScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },

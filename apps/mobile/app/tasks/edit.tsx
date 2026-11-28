@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   ScrollView,
-  StyleSheet,
   ActivityIndicator,
   Text,
   TouchableOpacity,
@@ -11,7 +10,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import { SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { TaskForm, TaskFormValues } from '../../src/components/forms/TaskForm';
 import { CaseListItem, casesService } from '../../src/services/cases.service';
@@ -21,6 +20,8 @@ import { TaskItem, tasksService } from '../../src/services/tasks.service';
 export default function EditTaskScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [task, setTask] = useState<TaskItem | null>(null);
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [users, setUsers] = useState<OrgUserItem[]>([]);
@@ -105,13 +106,13 @@ export default function EditTaskScreen() {
           showBack
           rightAction={
             <TouchableOpacity onPress={handleDelete}>
-              <Ionicons name="trash-outline" size={20} color={COLORS.red} />
+              <Ionicons name="trash-outline" size={20} color={colors.red} />
             </TouchableOpacity>
           }
         />
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.loadingText}>Loading task…</Text>
           </View>
         ) : (
@@ -147,10 +148,10 @@ export default function EditTaskScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm },
+  center: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, gap: SPACING.sm },
   loadingText: { fontSize: 13, color: COLORS.textSecondary },
 });

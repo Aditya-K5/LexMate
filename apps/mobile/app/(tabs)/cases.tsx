@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -11,7 +10,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { SearchBar } from '../../src/components/ui/SearchBar';
 import { FilterPills } from '../../src/components/ui/FilterPills';
 import { CaseCard } from '../../src/components/ui/CaseCard';
@@ -29,6 +28,8 @@ import {
 
 export default function MyCasesScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<CaseFilter>('All');
@@ -93,7 +94,7 @@ export default function MyCasesScreen() {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.stateText}>Loading cases…</Text>
         </View>
       );
@@ -102,7 +103,7 @@ export default function MyCasesScreen() {
     if (error) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={36} color={colors.red} />
           <Text style={styles.stateTitle}>Could not load cases</Text>
           <Text style={styles.stateText}>{error}</Text>
           <AppButton
@@ -121,7 +122,7 @@ export default function MyCasesScreen() {
           <Ionicons
             name={hasActiveQuery ? 'search-outline' : 'folder-open-outline'}
             size={40}
-            color={COLORS.textMuted}
+            color={colors.textMuted}
           />
           <Text style={styles.stateTitle}>
             {hasActiveQuery ? 'No cases found' : 'No cases yet'}
@@ -166,7 +167,7 @@ export default function MyCasesScreen() {
             onPress={() => router.push('/cases/new')}
             activeOpacity={0.8}
           >
-            <Ionicons name="add" size={22} color={COLORS.textInverse} />
+            <Ionicons name="add" size={22} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -193,7 +194,7 @@ export default function MyCasesScreen() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={handleRefresh}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -204,7 +205,7 @@ export default function MyCasesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -214,14 +215,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     paddingVertical: SPACING.sm,
   },
   title: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     color: COLORS.textPrimary,
   },
   addButton: {
@@ -229,27 +230,27 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   listContent: {
     paddingBottom: SPACING.xxl,
   },
   stateContainer: {
     paddingVertical: SPACING.xxxl,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     gap: SPACING.xs,
   },
   stateTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginTop: SPACING.sm,
   },
   stateText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   retryButton: {

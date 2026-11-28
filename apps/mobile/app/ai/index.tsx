@@ -2,7 +2,6 @@ import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   TextInput,
@@ -13,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
 import { localDb } from '../../src/lib/local-storage';
@@ -34,6 +33,8 @@ interface ChatMessage {
 }
 
 export default function AiScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -175,7 +176,7 @@ export default function AiScreen() {
           badge={<StatusBadge label="PRO" variant="PRO" />}
           rightAction={
             <TouchableOpacity onPress={handleHelp} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="help-circle-outline" size={24} color={COLORS.textPrimary} />
+              <Ionicons name="help-circle-outline" size={24} color={colors.textPrimary} />
             </TouchableOpacity>
           }
         />
@@ -191,7 +192,7 @@ export default function AiScreen() {
               {/* Hero Icon */}
               <View style={styles.heroSection}>
                 <View style={styles.iconCircle}>
-                  <MaterialCommunityIcons name="chip" size={34} color={COLORS.blue} />
+                  <MaterialCommunityIcons name="chip" size={34} color={colors.blue} />
                 </View>
                 <Text style={styles.title}>Ask LexMate AI</Text>
                 <Text style={styles.subtitle}>
@@ -212,7 +213,7 @@ export default function AiScreen() {
                     <Ionicons
                       name="chatbubble-outline"
                       size={16}
-                      color={COLORS.blue}
+                      color={colors.blue}
                       style={styles.suggestionIcon}
                     />
                     <Text style={styles.suggestionText}>{item}</Text>
@@ -251,7 +252,7 @@ export default function AiScreen() {
 
               {loading && (
                 <View style={styles.loadingBubble}>
-                  <ActivityIndicator size="small" color={COLORS.blue} />
+                  <ActivityIndicator size="small" color={colors.blue} />
                   <Text style={styles.loadingText}>LexMate AI is drafting reply...</Text>
                 </View>
               )}
@@ -264,7 +265,7 @@ export default function AiScreen() {
           <TextInput
             style={styles.textInput}
             placeholder="Ask anything about your cases..."
-            placeholderTextColor={COLORS.textMuted}
+            placeholderTextColor={colors.textMuted}
             value={prompt}
             onChangeText={setPrompt}
             onSubmitEditing={() => handleSend()}
@@ -276,7 +277,7 @@ export default function AiScreen() {
             activeOpacity={0.8}
             disabled={loading}
           >
-            <Ionicons name="send" size={16} color={COLORS.textInverse} />
+            <Ionicons name="send" size={16} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -284,7 +285,7 @@ export default function AiScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -300,7 +301,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xl,
   },
   heroSection: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     marginVertical: SPACING.xl,
     paddingHorizontal: SPACING.md,
   },
@@ -309,20 +310,20 @@ const styles = StyleSheet.create({
     height: 68,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.blueLight,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginBottom: SPACING.lg,
   },
   title: {
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
   subtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     lineHeight: 18,
     maxWidth: 280,
   },
@@ -331,14 +332,14 @@ const styles = StyleSheet.create({
   },
   tryAskingLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textSecondary,
     letterSpacing: 0.5,
     marginBottom: SPACING.sm,
   },
   suggestionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -351,7 +352,7 @@ const styles = StyleSheet.create({
   },
   suggestionText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
     flex: 1,
   },
@@ -360,17 +361,17 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   messageBubble: {
-    maxWidth: '85%',
+    maxWidth: '85%' as const,
     padding: SPACING.md,
     borderRadius: RADIUS.lg,
   },
   userBubble: {
-    alignSelf: 'flex-end',
+    alignSelf: 'flex-end' as const,
     backgroundColor: COLORS.primary,
     borderBottomRightRadius: 2,
   },
   aiBubble: {
-    alignSelf: 'flex-start',
+    alignSelf: 'flex-start' as const,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -381,7 +382,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   userMessageText: {
-    color: COLORS.textInverse,
+    color: COLORS.onPrimary,
   },
   aiMessageText: {
     color: COLORS.textPrimary,
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
   timestampText: {
     fontSize: 10,
     marginTop: 4,
-    alignSelf: 'flex-end',
+    alignSelf: 'flex-end' as const,
   },
   userTimestamp: {
     color: COLORS.textMuted,
@@ -398,9 +399,9 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   loadingBubble: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    alignSelf: 'flex-start' as const,
     backgroundColor: COLORS.surface,
     padding: SPACING.md,
     borderRadius: RADIUS.lg,
@@ -413,8 +414,8 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -433,8 +434,8 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginLeft: SPACING.sm,
   },
 });

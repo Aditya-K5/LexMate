@@ -13,9 +13,9 @@ export class CreateCaseDto {
   @IsUUID(undefined, { message: 'Client ID must be a valid UUID' })
   clientId!: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: 'Case number is required' })
-  caseNumber!: string;
+  caseNumber?: string;
 
   @IsString()
   @IsNotEmpty({ message: 'Case type is required' })

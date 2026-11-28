@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 import { AppTextInput } from '../ui/AppTextInput';
 import { AppButton } from '../ui/AppButton';
 import { AvatarCircle } from '../ui/AvatarCircle';
@@ -30,6 +30,7 @@ export interface CaseFormValues {
 interface CaseFormProps {
   mode: 'create' | 'edit';
   initialValues?: Partial<CaseFormValues>;
+  autoCaseNumber?: string;
   clients: ClientListItem[];
   isLoadingClients: boolean;
   clientsError: string | null;
@@ -57,6 +58,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const CaseForm: React.FC<CaseFormProps> = ({
   mode,
   initialValues,
+  autoCaseNumber,
   clients,
   isLoadingClients,
   clientsError,
@@ -66,6 +68,8 @@ export const CaseForm: React.FC<CaseFormProps> = ({
   onSubmit,
   onAddClient,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [values, setValues] = useState<CaseFormValues>({
     ...DEFAULT_VALUES,
     ...initialValues,
@@ -91,7 +95,7 @@ export const CaseForm: React.FC<CaseFormProps> = ({
     if (!values.title.trim()) next.title = 'Case title is required';
     else if (values.title.trim().length < 3) next.title = 'Title must be at least 3 characters';
 
-    if (!values.caseNumber.trim()) next.caseNumber = 'Case number is required';
+    if (mode === 'edit' && !values.caseNumber.trim()) next.caseNumber = 'Case number is required';
     if (!values.caseType.trim()) next.caseType = 'Case type is required';
     if (!values.court.trim()) next.court = 'Court is required';
     if (!values.clientId) next.clientId = 'Select the client for this case';
@@ -116,7 +120,7 @@ export const CaseForm: React.FC<CaseFormProps> = ({
     <View style={styles.container}>
       {errorMessage && (
         <View style={styles.errorBanner}>
-          <Ionicons name="alert-circle" size={16} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={16} color={colors.red} />
           <Text style={styles.errorBannerText}>{errorMessage}</Text>
         </View>
       )}
@@ -129,14 +133,26 @@ export const CaseForm: React.FC<CaseFormProps> = ({
         error={errors.title}
       />
 
-      <AppTextInput
-        label="Case Number"
-        placeholder="e.g. 2024/00123"
-        value={values.caseNumber}
-        onChangeText={(text) => setField('caseNumber', text)}
-        autoCapitalize="characters"
-        error={errors.caseNumber}
-      />
+      {mode === 'create' ? (
+        <View style={styles.autoCaseBox}>
+          <View style={styles.autoCaseLeft}>
+            <Ionicons name="document-text-outline" size={16} color={colors.blue} />
+            <Text style={styles.autoCaseLabel}>Case Number (Auto)</Text>
+          </View>
+          <Text style={styles.autoCaseValue}>
+            {autoCaseNumber || `${now.getFullYear()}-001`}
+          </Text>
+        </View>
+      ) : (
+        <AppTextInput
+          label="Case Number"
+          placeholder="e.g. 2026-001"
+          value={values.caseNumber}
+          onChangeText={(text) => setField('caseNumber', text)}
+          autoCapitalize="characters"
+          error={errors.caseNumber}
+        />
+      )}
 
       <AppTextInput
         label="Case Type"
@@ -171,7 +187,7 @@ export const CaseForm: React.FC<CaseFormProps> = ({
           <Ionicons
             name="calendar-outline"
             size={18}
-            color={values.nextHearingDate ? COLORS.blue : COLORS.textMuted}
+            color={values.nextHearingDate ? colors.blue : colors.textMuted}
           />
           <Text
             style={[
@@ -190,10 +206,10 @@ export const CaseForm: React.FC<CaseFormProps> = ({
             onPress={() => setField('nextHearingDate', '')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         ) : (
-          <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
+          <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
         )}
       </TouchableOpacity>
       {errors.nextHearingDate && (
@@ -273,7 +289,7 @@ export const CaseForm: React.FC<CaseFormProps> = ({
                   </Text>
                 </View>
                 {isSelected && (
-                  <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} />
+                  <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
                 )}
               </TouchableOpacity>
             );
@@ -296,13 +312,13 @@ export const CaseForm: React.FC<CaseFormProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   container: {
     paddingBottom: SPACING.xxxl,
   },
   errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.redLight,
     padding: SPACING.sm,
     borderRadius: RADIUS.sm,
@@ -316,7 +332,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
     marginBottom: 6,
   },
@@ -332,17 +348,17 @@ const styles = StyleSheet.create({
   },
   multiline: {
     minHeight: 90,
-    textAlignVertical: 'top',
+    textAlignVertical: 'top' as const,
     paddingTop: SPACING.sm,
   },
   clientHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
   },
   addClientLink: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.blue,
     marginBottom: 6,
   },
@@ -351,8 +367,8 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   clientRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -371,7 +387,7 @@ const styles = StyleSheet.create({
   },
   clientName: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
   },
   clientMeta: {
@@ -383,9 +399,9 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
   datePickerBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -398,18 +414,45 @@ const styles = StyleSheet.create({
     borderColor: COLORS.red,
   },
   datePickerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.sm,
     flex: 1,
   },
   datePickerText: {
     fontSize: 14,
     color: COLORS.textPrimary,
-    fontWeight: '500',
+    fontWeight: '500' as const,
   },
   datePickerPlaceholder: {
     color: COLORS.textMuted,
-    fontWeight: '400',
+    fontWeight: '400' as const,
+  },
+  autoCaseBox: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    backgroundColor: COLORS.blueLight,
+    borderWidth: 1,
+    borderColor: COLORS.blueBadge,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    height: 44,
+    marginBottom: SPACING.md,
+  },
+  autoCaseLeft: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: SPACING.xs,
+  },
+  autoCaseLabel: {
+    fontSize: 13,
+    fontWeight: '600' as const,
+    color: COLORS.textSecondary,
+  },
+  autoCaseValue: {
+    fontSize: 14,
+    fontWeight: '800' as const,
+    color: COLORS.blue,
   },
 });

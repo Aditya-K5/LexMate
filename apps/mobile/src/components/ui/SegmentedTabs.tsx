@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { RADIUS, SPACING, ThemeColors, useThemedStyles } from '../../theme/useTheme';
 
 interface SegmentedTabsProps {
   tabs: string[];
@@ -13,6 +13,8 @@ export const SegmentedTabs: React.FC<SegmentedTabsProps> = ({
   activeTab,
   onTabChange,
 }) => {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.container}>
       {tabs.map((tab) => {
@@ -24,9 +26,7 @@ export const SegmentedTabs: React.FC<SegmentedTabsProps> = ({
             onPress={() => onTabChange(tab)}
             activeOpacity={0.8}
           >
-            <Text style={[styles.tabText, isActive && styles.activeTabText]}>
-              {tab}
-            </Text>
+            <Text style={[styles.tabText, isActive && styles.activeTabText]}>{tab}</Text>
           </TouchableOpacity>
         );
       })}
@@ -34,9 +34,9 @@ export const SegmentedTabs: React.FC<SegmentedTabsProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   container: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     backgroundColor: COLORS.surfaceSubtle,
     borderRadius: RADIUS.md,
     padding: 3,
@@ -45,8 +45,8 @@ const styles = StyleSheet.create({
   tab: {
     flex: 1,
     paddingVertical: SPACING.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderRadius: RADIUS.sm,
   },
   activeTab: {
@@ -61,11 +61,11 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '500' as const,
     color: COLORS.textSecondary,
   },
   activeTabText: {
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
   },
 });

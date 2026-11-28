@@ -2,7 +2,6 @@ import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   Alert,
@@ -14,7 +13,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
 import { SegmentedTabs } from '../../src/components/ui/SegmentedTabs';
@@ -42,11 +41,18 @@ type TimelineEntry = {
   accent: string;
 };
 
-const HEARING_ACCENTS: Record<string, string> = {
-  SCHEDULED: COLORS.blue,
-  ADJOURNED: COLORS.amber,
-  COMPLETED: COLORS.green,
-  CANCELLED: COLORS.textMuted,
+const getHearingAccent = (status: string, colors: ThemeColors): string => {
+  switch (status) {
+    case 'ADJOURNED':
+      return colors.amber;
+    case 'COMPLETED':
+      return colors.green;
+    case 'CANCELLED':
+      return colors.textMuted;
+    case 'SCHEDULED':
+    default:
+      return colors.blue;
+  }
 };
 
 const HEARING_BADGES: Record<string, string> = {
@@ -64,12 +70,19 @@ const EVENT_BADGES: Record<string, string> = {
   NOTE: 'NOTE',
 };
 
-const EVENT_ACCENTS: Record<string, string> = {
-  HEARING: COLORS.blue,
-  FILING: COLORS.green,
-  ORDER: COLORS.amber,
-  MEETING: COLORS.blue,
-  NOTE: COLORS.textMuted,
+const getEventAccent = (type: string, colors: ThemeColors): string => {
+  switch (type) {
+    case 'FILING':
+      return colors.green;
+    case 'ORDER':
+      return colors.amber;
+    case 'HEARING':
+    case 'MEETING':
+      return colors.blue;
+    case 'NOTE':
+    default:
+      return colors.textMuted;
+  }
 };
 
 const TASK_STATUS_LABELS: Record<CaseTask['status'], string> = {
@@ -82,6 +95,8 @@ const TASK_STATUS_LABELS: Record<CaseTask['status'], string> = {
 export default function CaseDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [activeTab, setActiveTab] = useState('Overview');
 
   const [caseData, setCaseData] = useState<CaseDetail | null>(null);
@@ -232,7 +247,7 @@ export default function CaseDetailsScreen() {
         .filter((part) => Boolean(part) && part !== '—')
         .join(' • '),
       badge: HEARING_BADGES[hearing.status] ?? hearing.status,
-      accent: HEARING_ACCENTS[hearing.status] ?? COLORS.blue,
+      accent: getHearingAccent(hearing.status, colors),
     }));
 
     const fromEvents: TimelineEntry[] = record.timelineEvents.map((event) => ({
@@ -243,7 +258,7 @@ export default function CaseDetailsScreen() {
         .filter((part) => Boolean(part) && part !== '—')
         .join(' • '),
       badge: EVENT_BADGES[event.type] ?? event.type,
-      accent: EVENT_ACCENTS[event.type] ?? COLORS.textMuted,
+      accent: getEventAccent(event.type, colors),
     }));
 
     return [...fromHearings, ...fromEvents].sort(
@@ -257,7 +272,7 @@ export default function CaseDetailsScreen() {
         <View style={styles.container}>
           <ScreenHeader title="Case Details" centeredTitle showBack />
           <View style={styles.stateContainer}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.stateText}>Loading case…</Text>
           </View>
         </View>
@@ -271,7 +286,7 @@ export default function CaseDetailsScreen() {
         <View style={styles.container}>
           <ScreenHeader title="Case Details" centeredTitle showBack />
           <View style={styles.stateContainer}>
-            <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+            <Ionicons name="alert-circle" size={36} color={colors.red} />
             <Text style={styles.stateTitle}>Could not load this case</Text>
             <Text style={styles.stateText}>{error}</Text>
             <AppButton
@@ -300,7 +315,7 @@ export default function CaseDetailsScreen() {
           showBack
           rightAction={
             <TouchableOpacity onPress={handleMoreOptions} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="ellipsis-horizontal" size={20} color={COLORS.textPrimary} />
+              <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
             </TouchableOpacity>
           }
         />
@@ -312,7 +327,7 @@ export default function CaseDetailsScreen() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={handleRefresh}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -421,21 +436,21 @@ export default function CaseDetailsScreen() {
                 <View style={styles.financialsRow}>
                   <View style={styles.financialCard}>
                     <Text style={styles.financialLabel}>Total Fee</Text>
-                    <Text style={[styles.financialValue, { color: COLORS.textPrimary }]}>
+                    <Text style={[styles.financialValue, { color: colors.textPrimary }]}>
                       {formatCaseCurrency(financials.totalFee, financials.currency)}
                     </Text>
                   </View>
 
                   <View style={styles.financialCard}>
                     <Text style={styles.financialLabel}>Paid</Text>
-                    <Text style={[styles.financialValue, { color: COLORS.green }]}>
+                    <Text style={[styles.financialValue, { color: colors.green }]}>
                       {formatCaseCurrency(financials.paid, financials.currency)}
                     </Text>
                   </View>
 
                   <View style={styles.financialCard}>
                     <Text style={styles.financialLabel}>Pending</Text>
-                    <Text style={[styles.financialValue, { color: COLORS.red }]}>
+                    <Text style={[styles.financialValue, { color: colors.red }]}>
                       {formatCaseCurrency(financials.pending, financials.currency)}
                     </Text>
                   </View>
@@ -456,7 +471,7 @@ export default function CaseDetailsScreen() {
               <Text style={styles.sectionHeading}>Hearings & Events Timeline</Text>
               {timeline.length === 0 ? (
                 <View style={styles.emptyCard}>
-                  <Ionicons name="time-outline" size={28} color={COLORS.textMuted} />
+                  <Ionicons name="time-outline" size={28} color={colors.textMuted} />
                   <Text style={styles.emptyText}>
                     No hearings or events recorded for this case yet.
                   </Text>
@@ -481,7 +496,7 @@ export default function CaseDetailsScreen() {
               <Text style={styles.sectionHeading}>Case Files ({caseData.documents.length})</Text>
               {caseData.documents.length === 0 ? (
                 <View style={styles.emptyCard}>
-                  <Ionicons name="document-text-outline" size={28} color={COLORS.textMuted} />
+                  <Ionicons name="document-text-outline" size={28} color={colors.textMuted} />
                   <Text style={styles.emptyText}>No documents attached to this case yet.</Text>
                 </View>
               ) : (
@@ -503,7 +518,7 @@ export default function CaseDetailsScreen() {
               <Text style={styles.sectionHeading}>Case Tasks ({caseData.tasks.length})</Text>
               {caseData.tasks.length === 0 ? (
                 <View style={styles.emptyCard}>
-                  <Ionicons name="checkbox-outline" size={28} color={COLORS.textMuted} />
+                  <Ionicons name="checkbox-outline" size={28} color={colors.textMuted} />
                   <Text style={styles.emptyText}>No tasks for this case yet.</Text>
                 </View>
               ) : (
@@ -517,14 +532,14 @@ export default function CaseDetailsScreen() {
                           borderBottomWidth: 1,
                           marginBottom: SPACING.sm,
                           paddingBottom: SPACING.sm,
-                          borderBottomColor: COLORS.surfaceSubtle,
+                          borderBottomColor: colors.border,
                         },
                       ]}
                     >
                       <Ionicons
                         name={task.status === 'COMPLETED' ? 'checkmark-circle' : 'checkbox-outline'}
                         size={20}
-                        color={task.status === 'COMPLETED' ? COLORS.green : COLORS.primary}
+                        color={task.status === 'COMPLETED' ? colors.green : colors.primary}
                       />
                       <View style={styles.taskInfo}>
                         <Text style={styles.taskTitle}>{task.title}</Text>
@@ -578,7 +593,7 @@ export default function CaseDetailsScreen() {
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Add Timeline Event</Text>
                 <TouchableOpacity onPress={() => setTimelineModalVisible(false)}>
-                  <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+                  <Ionicons name="close" size={20} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
 
@@ -638,28 +653,28 @@ export default function CaseDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
   },
   stateContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: SPACING.xxxl,
     gap: SPACING.xs,
   },
   stateTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginTop: SPACING.sm,
   },
   stateText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   retryButton: {
@@ -667,15 +682,15 @@ const styles = StyleSheet.create({
     minWidth: 140,
   },
   emptyCard: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: SPACING.sm,
     paddingVertical: SPACING.xxl,
   },
   emptyText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   summaryBody: {
     fontSize: 13,
@@ -698,14 +713,14 @@ const styles = StyleSheet.create({
     marginVertical: SPACING.sm,
   },
   heroTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: 4,
   },
   heroTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     color: COLORS.textPrimary,
     flex: 1,
     marginRight: SPACING.sm,
@@ -715,7 +730,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   metaRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: SPACING.sm,
     marginVertical: SPACING.md,
   },
@@ -734,12 +749,12 @@ const styles = StyleSheet.create({
   },
   metaValue: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
   },
   sectionHeading: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginBottom: SPACING.sm,
   },
@@ -751,11 +766,11 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
   },
   summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
     paddingVertical: SPACING.sm,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.surfaceSubtle,
+    borderBottomColor: COLORS.border,
   },
   summaryLabel: {
     fontSize: 13,
@@ -763,13 +778,13 @@ const styles = StyleSheet.create({
   },
   summaryValue: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
-    maxWidth: '65%',
-    textAlign: 'right',
+    maxWidth: '65%' as const,
+    textAlign: 'right' as const,
   },
   financialsRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: SPACING.sm,
   },
   financialCard: {
@@ -779,7 +794,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.md,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   financialLabel: {
     fontSize: 11,
@@ -788,15 +803,15 @@ const styles = StyleSheet.create({
   },
   financialValue: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   taskRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
   },
   taskTitle: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
   },
   taskMeta: {
@@ -805,7 +820,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   footerContainer: {
-    position: 'absolute',
+    position: 'absolute' as const,
     bottom: 0,
     left: 0,
     right: 0,
@@ -817,13 +832,13 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.48)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   modalCard: {
-    width: '100%',
+    width: '100%' as const,
     maxWidth: 420,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.xl,
@@ -832,21 +847,21 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
   },
   modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: SPACING.md,
   },
-  modalTitle: { fontSize: 17, fontWeight: '800', color: COLORS.textPrimary },
+  modalTitle: { fontSize: 17, fontWeight: '800' as const, color: COLORS.textPrimary },
   modalFieldLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
   typeChipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: SPACING.xs,
     marginBottom: SPACING.md,
   },
@@ -862,6 +877,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
   },
-  typeChipText: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },
-  typeChipTextSelected: { color: COLORS.textInverse },
+  typeChipText: { fontSize: 11, fontWeight: '700' as const, color: COLORS.textSecondary },
+  typeChipTextSelected: { color: COLORS.onPrimary },
 });

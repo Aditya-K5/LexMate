@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
@@ -12,13 +11,15 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { AppTextInput } from '../../src/components/ui/AppTextInput';
 import { AppButton } from '../../src/components/ui/AppButton';
 import { useAuthStore } from '../../src/stores/auth.store';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { register } = useAuthStore();
 
   const [name, setName] = useState('');
@@ -75,7 +76,7 @@ export default function RegisterScreen() {
             onPress={() => router.back()}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
+            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
 
           {/* Logo & Headline */}
@@ -84,7 +85,7 @@ export default function RegisterScreen() {
               <MaterialCommunityIcons
                 name="scale-balance"
                 size={32}
-                color={COLORS.primary}
+                color={colors.primary}
               />
             </View>
             <Text style={styles.title}>Create Account</Text>
@@ -95,7 +96,7 @@ export default function RegisterScreen() {
           <View style={styles.formCard}>
             {error && (
               <View style={styles.errorBanner}>
-                <Ionicons name="alert-circle" size={16} color={COLORS.red} />
+                <Ionicons name="alert-circle" size={16} color={colors.red} />
                 <Text style={styles.errorBannerText}>{error}</Text>
               </View>
             )}
@@ -109,7 +110,7 @@ export default function RegisterScreen() {
                 if (error) setError(null);
               }}
               autoCapitalize="words"
-              leftIcon={<Ionicons name="person-outline" size={18} color={COLORS.textMuted} />}
+              leftIcon={<Ionicons name="person-outline" size={18} color={colors.textMuted} />}
             />
 
             <AppTextInput
@@ -118,7 +119,7 @@ export default function RegisterScreen() {
               value={organizationName}
               onChangeText={setOrganizationName}
               autoCapitalize="words"
-              leftIcon={<Ionicons name="business-outline" size={18} color={COLORS.textMuted} />}
+              leftIcon={<Ionicons name="business-outline" size={18} color={colors.textMuted} />}
             />
 
             <AppTextInput
@@ -132,7 +133,7 @@ export default function RegisterScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
-              leftIcon={<Ionicons name="mail-outline" size={18} color={COLORS.textMuted} />}
+              leftIcon={<Ionicons name="mail-outline" size={18} color={colors.textMuted} />}
             />
 
             <AppTextInput
@@ -144,7 +145,7 @@ export default function RegisterScreen() {
                 if (error) setError(null);
               }}
               isPassword
-              leftIcon={<Ionicons name="lock-closed-outline" size={18} color={COLORS.textMuted} />}
+              leftIcon={<Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />}
             />
 
             <AppButton
@@ -168,7 +169,7 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -183,10 +184,10 @@ const styles = StyleSheet.create({
   backButton: {
     marginTop: SPACING.md,
     marginBottom: SPACING.lg,
-    alignSelf: 'flex-start',
+    alignSelf: 'flex-start' as const,
   },
   brandHeader: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     marginBottom: SPACING.xl,
   },
   iconCircle: {
@@ -196,20 +197,20 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surfaceSubtle,
     borderWidth: 1,
     borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginBottom: SPACING.md,
   },
   title: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     color: COLORS.textPrimary,
     marginBottom: 4,
   },
   subtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   formCard: {
     backgroundColor: COLORS.surface,
@@ -220,8 +221,8 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xl,
   },
   errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.redLight,
     padding: SPACING.sm,
     borderRadius: RADIUS.sm,
@@ -237,9 +238,9 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
   footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
     marginTop: SPACING.md,
   },
   footerText: {
@@ -248,7 +249,7 @@ const styles = StyleSheet.create({
   },
   loginText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.primary,
   },
 });

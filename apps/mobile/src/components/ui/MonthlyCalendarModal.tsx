@@ -2,13 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 
 export interface CalendarDateMarkers {
   hasHearing?: boolean;
@@ -85,6 +84,8 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
   onMonthChange,
   onClose,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [{ year, month }, setViewMonth] = useState(() => parseIsoYearMonth(selectedDate));
   const [pickerMode, setPickerMode] = useState<'days' | 'years'>('days');
   const [yearPageStart, setYearPageStart] = useState(() =>
@@ -185,7 +186,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
                 pickerMode === 'years' ? 'Previous Years' : 'Previous Month'
               }
             >
-              <Ionicons name="chevron-back" size={18} color={COLORS.textPrimary} />
+              <Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -203,7 +204,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
               <Ionicons
                 name={pickerMode === 'years' ? 'chevron-up' : 'chevron-down'}
                 size={15}
-                color={COLORS.blue}
+                color={colors.blue}
               />
             </TouchableOpacity>
 
@@ -214,7 +215,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityLabel={pickerMode === 'years' ? 'Next Years' : 'Next Month'}
               >
-                <Ionicons name="chevron-forward" size={18} color={COLORS.textPrimary} />
+                <Ionicons name="chevron-forward" size={18} color={colors.textPrimary} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.closeBtn}
@@ -222,7 +223,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityLabel="Close Calendar"
               >
-                <Ionicons name="close" size={18} color={COLORS.textSecondary} />
+                <Ionicons name="close" size={18} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
           </View>
@@ -308,7 +309,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
                           <View
                             style={[
                               styles.dot,
-                              { backgroundColor: isSelected ? COLORS.blueBadge : COLORS.blue },
+                              { backgroundColor: isSelected ? colors.blueBadge : colors.blue },
                             ]}
                           />
                         )}
@@ -316,7 +317,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
                           <View
                             style={[
                               styles.dot,
-                              { backgroundColor: isSelected ? COLORS.redLight : COLORS.red },
+                              { backgroundColor: isSelected ? colors.redLight : colors.red },
                             ]}
                           />
                         )}
@@ -336,24 +337,24 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
                 onPress={() => setPickerMode('days')}
                 activeOpacity={0.75}
               >
-                <Ionicons name="calendar-outline" size={14} color={COLORS.textSecondary} />
+                <Ionicons name="calendar-outline" size={14} color={colors.textSecondary} />
                 <Text style={styles.backToDaysText}>Back to dates</Text>
               </TouchableOpacity>
             ) : (
               <View style={styles.legend}>
                 <View style={styles.legendItem}>
-                  <View style={[styles.dot, { backgroundColor: COLORS.blue }]} />
+                  <View style={[styles.dot, { backgroundColor: colors.blue }]} />
                   <Text style={styles.legendText}>Hearing</Text>
                 </View>
                 <View style={styles.legendItem}>
-                  <View style={[styles.dot, { backgroundColor: COLORS.red }]} />
+                  <View style={[styles.dot, { backgroundColor: colors.red }]} />
                   <Text style={styles.legendText}>Deadline</Text>
                 </View>
               </View>
             )}
 
             <TouchableOpacity style={styles.todayBtn} onPress={handleSelectToday} activeOpacity={0.75}>
-              <Ionicons name="today-outline" size={14} color={COLORS.blue} />
+              <Ionicons name="today-outline" size={14} color={colors.blue} />
               <Text style={styles.todayBtnText}>Today</Text>
             </TouchableOpacity>
           </View>
@@ -374,16 +375,16 @@ export const getMonthDateRange = (
   };
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.48)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   card: {
-    width: '100%',
+    width: '100%' as const,
     maxWidth: 400,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.xl,
@@ -392,19 +393,19 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.25,
     shadowRadius: 20,
     elevation: 12,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: SPACING.md,
   },
   monthYearBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     flexShrink: 1,
     gap: 4,
     paddingHorizontal: SPACING.sm,
@@ -414,22 +415,22 @@ const styles = StyleSheet.create({
   },
   monthLabel: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     color: COLORS.textPrimary,
   },
   yearGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    justifyContent: 'space-between' as const,
     rowGap: SPACING.sm,
     paddingVertical: SPACING.xs,
   },
   yearCell: {
-    width: '31.5%',
+    width: '31.5%' as const,
     paddingVertical: 14,
     borderRadius: RADIUS.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     backgroundColor: COLORS.surfaceSubtle,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -444,30 +445,30 @@ const styles = StyleSheet.create({
   },
   yearCellText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
   },
   currentYearText: {
     color: COLORS.blue,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   selectedYearText: {
-    color: COLORS.textInverse,
-    fontWeight: '800',
+    color: COLORS.onPrimary,
+    fontWeight: '800' as const,
   },
   backToDaysBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
   },
   backToDaysText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textSecondary,
   },
   rightControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.xs,
   },
   navBtn: {
@@ -475,8 +476,8 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.surfaceSubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   closeBtn: {
     width: 34,
@@ -485,39 +486,39 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   weekdayRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     marginBottom: SPACING.xs,
   },
   weekdayCell: {
-    width: '14.2857%',
-    alignItems: 'center',
+    width: '14.2857%' as const,
+    alignItems: 'center' as const,
     paddingVertical: SPACING.xs,
   },
   weekdayText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textSecondary,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
   },
   daySlot: {
-    width: '14.2857%',
-    alignItems: 'center',
+    width: '14.2857%' as const,
+    alignItems: 'center' as const,
     paddingVertical: 4,
   },
   dayCircle: {
     width: 36,
     height: 36,
     borderRadius: RADIUS.full,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   todayCircle: {
     backgroundColor: COLORS.blueLight,
@@ -529,25 +530,25 @@ const styles = StyleSheet.create({
   },
   dayText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
   },
   outsideMonthText: {
     color: COLORS.textMuted,
-    fontWeight: '400',
+    fontWeight: '400' as const,
   },
   todayText: {
     color: COLORS.blue,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   selectedDayText: {
-    color: COLORS.textInverse,
-    fontWeight: '800',
+    color: COLORS.onPrimary,
+    fontWeight: '800' as const,
   },
   dotRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     height: 6,
     gap: 3,
     marginTop: 2,
@@ -558,32 +559,32 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginTop: SPACING.md,
     paddingTop: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceSubtle,
+    borderTopColor: COLORS.border,
   },
   legend: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.md,
   },
   legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
   },
   legendText: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '500' as const,
     color: COLORS.textSecondary,
   },
   todayBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 4,
     backgroundColor: COLORS.blueLight,
     paddingHorizontal: SPACING.md,
@@ -592,7 +593,7 @@ const styles = StyleSheet.create({
   },
   todayBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.blue,
   },
 });

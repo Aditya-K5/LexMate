@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { COLORS, SPACING } from '../../theme/tokens';
+import { SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 
 interface ScreenHeaderProps {
   title: string;
@@ -24,6 +24,8 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   badge,
 }) => {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const handleBack = () => {
     if (onBack) {
@@ -42,7 +44,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
             style={styles.backButton}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
+            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
         )}
         {!centeredTitle && (
@@ -66,50 +68,48 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
         </View>
       )}
 
-      <View style={styles.rightContainer}>
-        {rightAction}
-      </View>
+      <View style={styles.rightContainer}>{rightAction}</View>
     </View>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     paddingVertical: SPACING.md,
     minHeight: 48,
   },
   leftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     flex: 1,
   },
   backButton: {
     marginRight: SPACING.md,
   },
   titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.xs,
   },
   largeTitle: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     color: COLORS.textPrimary,
   },
   centerTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
   },
   centeredContainer: {
-    position: 'absolute',
+    position: 'absolute' as const,
     left: 48,
     right: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   subtitle: {
     fontSize: 12,
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   rightContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
   },
 });

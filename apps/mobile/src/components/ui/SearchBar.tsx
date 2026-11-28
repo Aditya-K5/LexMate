@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, TextInput, StyleSheet } from 'react-native';
+import { View, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 
 interface SearchBarProps {
   placeholder?: string;
@@ -16,13 +16,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   onChangeText,
   onClear,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.container}>
-      <Ionicons name="search-outline" size={18} color={COLORS.textMuted} style={styles.icon} />
+      <Ionicons name="search-outline" size={18} color={colors.textMuted} style={styles.icon} />
       <TextInput
         style={styles.input}
         placeholder={placeholder}
-        placeholderTextColor={COLORS.textMuted}
+        placeholderTextColor={colors.textMuted}
         value={value}
         onChangeText={onChangeText}
         autoCapitalize="none"
@@ -32,7 +35,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         <Ionicons
           name="close-circle"
           size={18}
-          color={COLORS.textMuted}
+          color={colors.textMuted}
           onPress={onClear}
           style={styles.clearIcon}
         />
@@ -41,10 +44,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   container: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -60,7 +63,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: COLORS.textPrimary,
-    height: '100%',
+    height: '100%' as const,
   },
   clearIcon: {
     marginLeft: SPACING.xs,

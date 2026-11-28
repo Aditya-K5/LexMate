@@ -57,6 +57,7 @@ export default function WelcomeScreen() {
             variant="secondary"
             onPress={() => router.push('/(auth)/register')}
             style={styles.getStartedButton}
+            textStyle={styles.getStartedText}
           />
           <AppButton
             title="Log In"
@@ -133,7 +134,10 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.md,
   },
   getStartedButton: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: '#FFFFFF',
+  },
+  getStartedText: {
+    color: '#0F172A',
   },
   loginButton: {
     backgroundColor: COLORS.primaryDark,

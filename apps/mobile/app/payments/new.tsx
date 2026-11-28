@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import { SPACING, ThemeColors, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { PaymentForm, PaymentFormValues } from '../../src/components/forms/PaymentForm';
 import { ClientListItem, clientsService } from '../../src/services/clients.service';
@@ -11,6 +11,7 @@ import { paymentsService } from '../../src/services/payments.service';
 
 export default function NewPaymentScreen() {
   const router = useRouter();
+  const styles = useThemedStyles(createStyles);
   const { clientId, caseId } = useLocalSearchParams<{ clientId?: string; caseId?: string }>();
   const [clients, setClients] = useState<ClientListItem[]>([]);
   const [cases, setCases] = useState<CaseListItem[]>([]);
@@ -82,7 +83,7 @@ export default function NewPaymentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },

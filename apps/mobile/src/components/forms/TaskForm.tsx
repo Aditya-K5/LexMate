@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 import { AppTextInput } from '../ui/AppTextInput';
 import { AppButton } from '../ui/AppButton';
 import { FilterPills } from '../ui/FilterPills';
@@ -57,6 +57,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   submitLabel,
   onSubmit,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [values, setValues] = useState<TaskFormValues>({
     ...DEFAULT_VALUES,
     ...initialValues,
@@ -93,7 +95,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
     <View style={styles.container}>
       {errorMessage && (
         <View style={styles.errorBanner}>
-          <Ionicons name="alert-circle" size={16} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={16} color={colors.red} />
           <Text style={styles.errorBannerText}>{errorMessage}</Text>
         </View>
       )}
@@ -212,11 +214,11 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   container: { paddingTop: SPACING.sm },
   label: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
@@ -242,20 +244,20 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
   },
   chipTextSelected: {
-    color: COLORS.textInverse,
+    color: COLORS.onPrimary,
   },
   multiline: {
     minHeight: 72,
-    textAlignVertical: 'top',
+    textAlignVertical: 'top' as const,
     paddingTop: SPACING.md,
   },
   errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.sm,
     backgroundColor: COLORS.redLight,
     borderRadius: RADIUS.md,
@@ -266,7 +268,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     color: COLORS.redDark,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   submitButton: {
     marginTop: SPACING.md,

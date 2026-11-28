@@ -42,6 +42,12 @@ export class CasesController {
   }
 
   @RequirePermissions(Permission.CASE_READ)
+  @Get('next-number')
+  async getNextCaseNumber(@CurrentTenant() organizationId: string) {
+    return this.casesService.getNextCaseNumber(organizationId);
+  }
+
+  @RequirePermissions(Permission.CASE_READ)
   @Get(':id')
   async findOne(
     @CurrentTenant() organizationId: string,

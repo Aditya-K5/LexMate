@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -16,7 +15,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { localDb } from '../../src/lib/local-storage';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { FilterPills } from '../../src/components/ui/FilterPills';
 import { DocumentCard } from '../../src/components/ui/DocumentCard';
@@ -33,6 +32,8 @@ import { formatCaseDate } from '../../src/services/cases.service';
 
 export default function DocumentsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { caseId, clientId } = useLocalSearchParams<{ caseId?: string; clientId?: string }>();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -169,7 +170,7 @@ export default function DocumentsScreen() {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.stateText}>Loading documents…</Text>
         </View>
       );
@@ -178,7 +179,7 @@ export default function DocumentsScreen() {
     if (error) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={36} color={colors.red} />
           <Text style={styles.stateTitle}>Could not load documents</Text>
           <Text style={styles.stateText}>{error}</Text>
           <AppButton
@@ -194,7 +195,7 @@ export default function DocumentsScreen() {
     if (docs.length === 0) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="folder-open-outline" size={40} color={COLORS.textMuted} />
+          <Ionicons name="folder-open-outline" size={40} color={colors.textMuted} />
           <Text style={styles.stateTitle}>No documents found</Text>
           <Text style={styles.stateText}>
             Upload PDFs, court orders, client ID proofs, or legal drafts.
@@ -242,7 +243,7 @@ export default function DocumentsScreen() {
                 <Ionicons
                   name={searchOpen ? 'close' : 'search-outline'}
                   size={22}
-                  color={COLORS.textPrimary}
+                  color={colors.textPrimary}
                 />
               </TouchableOpacity>
               <TouchableOpacity
@@ -250,14 +251,14 @@ export default function DocumentsScreen() {
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityLabel="Scan with Camera"
               >
-                <Ionicons name="camera-outline" size={22} color={COLORS.primary} />
+                <Ionicons name="camera-outline" size={22} color={colors.primary} />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => router.push('/documents/new')}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityLabel="Upload Document"
               >
-                <Ionicons name="cloud-upload-outline" size={22} color={COLORS.primary} />
+                <Ionicons name="cloud-upload-outline" size={22} color={colors.primary} />
               </TouchableOpacity>
             </View>
           }
@@ -288,7 +289,7 @@ export default function DocumentsScreen() {
                 setIsRefreshing(true);
                 void loadDocuments('refresh');
               }}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -300,43 +301,43 @@ export default function DocumentsScreen() {
           onPress={() => router.push('/documents/new')}
           activeOpacity={0.85}
         >
-          <Ionicons name="add" size={26} color={COLORS.textInverse} />
+          <Ionicons name="add" size={26} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  headerActions: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.md },
   listContent: { paddingTop: SPACING.xs, paddingBottom: 88, flexGrow: 1 },
   stateContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: SPACING.xxxl * 2,
     gap: SPACING.sm,
   },
-  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateTitle: { fontSize: 16, fontWeight: '700' as const, color: COLORS.textPrimary },
   stateText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   retryBtn: { marginTop: SPACING.sm, minWidth: 150 },
   fab: {
-    position: 'absolute',
+    position: 'absolute' as const,
     right: SPACING.lg,
     bottom: SPACING.xl,
     width: 54,
     height: 54,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     elevation: 4,
   },
 });

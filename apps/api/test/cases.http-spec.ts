@@ -442,6 +442,33 @@ async function runCasesApiTest() {
     });
     assert(patchMissing.status === 404, 'PATCH for a non-existent case returns 404');
 
+    const previewNext = await call('GET', '/cases/next-number', orgB.token);
+    const currentYear = new Date().getFullYear();
+    assert(
+      previewNext.status === 200 &&
+        typeof previewNext.body?.data?.caseNumber === 'string' &&
+        previewNext.body.data.caseNumber.startsWith(`${currentYear}-`),
+      'GET /cases/next-number returns a YYYY-NNN formatted auto case number',
+    );
+    const autoCreated = await call('POST', '/cases', orgB.token, {
+      clientId: clientBId,
+      caseType: 'Writ Petition',
+      court: 'High Court',
+      title: 'Auto Numbered Case',
+    });
+    assert(
+      autoCreated.status === 201 &&
+        autoCreated.body?.data?.caseNumber === previewNext.body?.data?.caseNumber,
+      'POST /cases without caseNumber auto-generates the expected sequential YYYY-NNN number',
+    );
+    const previewAfter = await call('GET', '/cases/next-number', orgB.token);
+    const prevSeq = Number.parseInt(String(previewNext.body?.data?.caseNumber).split('-')[1], 10);
+    const nextSeq = Number.parseInt(String(previewAfter.body?.data?.caseNumber).split('-')[1], 10);
+    assert(
+      previewAfter.status === 200 && nextSeq === prevSeq + 1,
+      'Subsequent auto case number increments by +1',
+    );
+
     // ---------------------------------------------------------------------
     console.log('\n[12/12] Response envelope matches what the mobile client parses');
     assert(

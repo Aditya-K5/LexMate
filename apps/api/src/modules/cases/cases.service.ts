@@ -130,6 +130,73 @@ export class CasesService {
   }
 
   /**
+   * Compute the next automatic case number (`YYYY-NNN`) for the current year,
+   * restarting from `-001` when the year changes and expanding past 3 digits cleanly (`YYYY-1000`).
+   */
+  async generateNextCaseNumber(
+    organizationId: string,
+    year = new Date().getFullYear(),
+  ): Promise<string> {
+    const yearStart = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
+    const nextYearStart = new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0, 0));
+    const prefix = `${year}-`;
+
+    const [createdThisYear, matchingYearCases] = await Promise.all([
+      this.prisma.case.count({
+        where: {
+          organizationId,
+          createdAt: { gte: yearStart, lt: nextYearStart },
+        },
+      }),
+      this.prisma.case.findMany({
+        where: {
+          organizationId,
+          caseNumber: { startsWith: prefix },
+        },
+        select: { caseNumber: true },
+      }),
+    ]);
+
+    let maxSuffix = 0;
+    const suffixRegex = new RegExp(`^${year}-(\\d+)$`);
+    for (const item of matchingYearCases) {
+      const match = suffixRegex.exec(item.caseNumber);
+      if (match?.[1]) {
+        const parsed = Number.parseInt(match[1], 10);
+        if (Number.isFinite(parsed) && parsed > maxSuffix) {
+          maxSuffix = parsed;
+        }
+      }
+    }
+
+    let nextSeq = Math.max(createdThisYear, maxSuffix) + 1;
+    let candidate = `${prefix}${String(nextSeq).padStart(3, '0')}`;
+
+    while (
+      await this.prisma.case.findUnique({
+        where: {
+          organizationId_caseNumber: {
+            organizationId,
+            caseNumber: candidate,
+          },
+        },
+        select: { id: true },
+      })
+    ) {
+      nextSeq += 1;
+      candidate = `${prefix}${String(nextSeq).padStart(3, '0')}`;
+    }
+
+    return candidate;
+  }
+
+  async getNextCaseNumber(organizationId: string) {
+    return {
+      caseNumber: await this.generateNextCaseNumber(organizationId),
+    };
+  }
+
+  /**
    * Create a case inside the calling organization.
    * The associated client (and optional assigned lawyer) must belong
    * to the same organization.
@@ -141,12 +208,15 @@ export class CasesService {
       await this.assertUserBelongsToOrganization(organizationId, dto.assignedLawyerId);
     }
 
+    const resolvedCaseNumber =
+      dto.caseNumber?.trim() || (await this.generateNextCaseNumber(organizationId));
+
     try {
       const created = await this.prisma.case.create({
         data: {
           organizationId,
           clientId: dto.clientId,
-          caseNumber: dto.caseNumber.trim(),
+          caseNumber: resolvedCaseNumber,
           caseType: dto.caseType.trim(),
           court: dto.court.trim(),
           judge: dto.judge?.trim() || null,

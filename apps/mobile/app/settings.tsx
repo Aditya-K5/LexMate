@@ -3,7 +3,6 @@ import {
   Alert,
   ScrollView,
   Share,
-  StyleSheet,
   Switch,
   Text,
   TouchableOpacity,
@@ -13,10 +12,11 @@ import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../src/theme/useTheme';
 import { ScreenHeader } from '../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../src/components/ui/StatusBadge';
 import { useAuthStore } from '../src/stores/auth.store';
+import { ThemePreference } from '../src/stores/theme.store';
 import { SecureStorage } from '../src/lib/secure-store';
 import { localDb } from '../src/lib/local-storage';
 import { syncEngine, SyncStatus } from '../src/lib/sync-engine';
@@ -55,13 +55,16 @@ const SettingRow: React.FC<SettingRowProps> = ({
   isLast = false,
   disabled = false,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const content = (
     <View style={[styles.row, !isLast && styles.rowBorder, disabled && styles.rowDisabled]}>
       <Text style={[styles.rowLabel, disabled && styles.mutedLabel]}>{label}</Text>
       <View style={styles.rowRight}>
         {value ? <Text style={styles.rowValue}>{value}</Text> : null}
         {rightElement}
-        {onPress ? <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} /> : null}
+        {onPress ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} /> : null}
       </View>
     </View>
   );
@@ -77,6 +80,8 @@ const SettingRow: React.FC<SettingRowProps> = ({
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { colors, isDark, preference, setTheme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { user, organization, isAuthenticated, isGuest, logout } = useAuthStore();
   const [prefs, setPrefs] = useState<AppPreferences>(DEFAULT_PREFS);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
@@ -133,6 +138,28 @@ export default function SettingsScreen() {
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
+
+  const applyTheme = (next: ThemePreference) => {
+    void setTheme(next);
+  };
+
+  const handleSelectTheme = () => {
+    Alert.alert('Appearance Theme', 'Select Light, Dark, or follow system setting', [
+      { text: 'Light ☀️', onPress: () => applyTheme('light') },
+      { text: 'Dark 🌙', onPress: () => applyTheme('dark') },
+      { text: 'System Auto', onPress: () => applyTheme('system') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const themeLabel =
+    preference === 'system'
+      ? isDark
+        ? 'System (Dark 🌙)'
+        : 'System (Light ☀️)'
+      : isDark
+        ? 'Dark 🌙'
+        : 'Light ☀️';
 
   const handleSyncNow = async () => {
     if (!isAuthenticated) {
@@ -232,8 +259,8 @@ export default function SettingsScreen() {
             />
             <SettingRow
               label="Theme"
-              value="Light ☀️"
-              disabled
+              value={themeLabel}
+              onPress={handleSelectTheme}
             />
             <SettingRow
               label="Default Currency"
@@ -252,8 +279,8 @@ export default function SettingsScreen() {
                 <Switch
                   value={prefs.autoSync}
                   onValueChange={(val) => void updatePrefs({ autoSync: val })}
-                  trackColor={{ false: COLORS.border, true: COLORS.primary }}
-                  thumbColor={COLORS.surface}
+                  trackColor={{ false: colors.border, true: isDark ? colors.blue : colors.primary }}
+                  thumbColor={colors.textInverse}
                 />
               }
             />
@@ -263,8 +290,8 @@ export default function SettingsScreen() {
                 <Switch
                   value={prefs.hearingReminders}
                   onValueChange={(val) => void updatePrefs({ hearingReminders: val })}
-                  trackColor={{ false: COLORS.border, true: COLORS.primary }}
-                  thumbColor={COLORS.surface}
+                  trackColor={{ false: colors.border, true: isDark ? colors.blue : colors.primary }}
+                  thumbColor={colors.textInverse}
                 />
               }
             />
@@ -319,7 +346,7 @@ export default function SettingsScreen() {
               onPress={handleLogout}
               activeOpacity={0.75}
             >
-              <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
+              <Ionicons name="log-out-outline" size={18} color={colors.red} />
               <Text style={styles.logoutText}>Log Out</Text>
             </TouchableOpacity>
           ) : (
@@ -328,7 +355,7 @@ export default function SettingsScreen() {
               onPress={() => router.push('/(auth)/login')}
               activeOpacity={0.75}
             >
-              <Ionicons name="log-in-outline" size={18} color={COLORS.primary} />
+              <Ionicons name="log-in-outline" size={18} color={colors.primary} />
               <Text style={styles.signInText}>Sign In / Register to Sync</Text>
             </TouchableOpacity>
           )}
@@ -338,7 +365,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -352,8 +379,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
+    fontWeight: '600' as const,
+    color: COLORS.textSecondary,
     marginTop: SPACING.md,
     marginBottom: SPACING.sm,
   },
@@ -362,33 +389,33 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     paddingHorizontal: SPACING.md,
     paddingVertical: 14,
   },
   rowBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.surfaceSubtle,
+    borderBottomColor: COLORS.border,
   },
   rowDisabled: {
     opacity: 0.55,
   },
   rowLabel: {
     fontSize: 15,
-    fontWeight: '500',
+    fontWeight: '500' as const,
     color: COLORS.textPrimary,
   },
   mutedLabel: {
     color: COLORS.textSecondary,
   },
   rowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   rowValue: {
@@ -396,9 +423,9 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -409,13 +436,13 @@ const styles = StyleSheet.create({
   },
   logoutText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.red,
   },
   signInButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -426,7 +453,7 @@ const styles = StyleSheet.create({
   },
   signInText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.primary,
   },
 });

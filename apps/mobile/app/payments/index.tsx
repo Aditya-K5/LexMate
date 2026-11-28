@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -12,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
 import { FilterPills } from '../../src/components/ui/FilterPills';
@@ -31,6 +30,8 @@ import { formatCaseCurrency, formatCaseDate } from '../../src/services/cases.ser
 
 export default function PaymentsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [selectedFilter, setSelectedFilter] = useState<PaymentFilter>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -124,7 +125,7 @@ export default function PaymentsScreen() {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.stateText}>Loading invoices…</Text>
         </View>
       );
@@ -133,7 +134,7 @@ export default function PaymentsScreen() {
     if (error) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={36} color={colors.red} />
           <Text style={styles.stateTitle}>Could not load payments</Text>
           <Text style={styles.stateText}>{error}</Text>
           <AppButton
@@ -149,7 +150,7 @@ export default function PaymentsScreen() {
     if (payments.length === 0) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="card-outline" size={40} color={COLORS.textMuted} />
+          <Ionicons name="card-outline" size={40} color={colors.textMuted} />
           <Text style={styles.stateTitle}>No invoices found</Text>
           <Text style={styles.stateText}>
             Create a retainer or legal fee invoice to track collections.
@@ -191,7 +192,7 @@ export default function PaymentsScreen() {
           <Text
             style={[
               styles.amount,
-              { color: p.status === 'PAID' ? COLORS.green : COLORS.red },
+              { color: p.status === 'PAID' ? colors.green : colors.red },
             ]}
           >
             {formatCaseCurrency(p.amount, p.currency)}
@@ -214,7 +215,7 @@ export default function PaymentsScreen() {
               onPress={() => router.push('/payments/new')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="add" size={24} color={COLORS.textPrimary} />
+              <Ionicons name="add" size={24} color={colors.textPrimary} />
             </TouchableOpacity>
           }
         />
@@ -222,13 +223,13 @@ export default function PaymentsScreen() {
         <View style={styles.summaryRow}>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Pending Fee</Text>
-            <Text style={[styles.statValue, { color: COLORS.red }]}>
+            <Text style={[styles.statValue, { color: colors.red }]}>
               {formatCaseCurrency(summary.totalPending, summary.currency)}
             </Text>
           </View>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Collected</Text>
-            <Text style={[styles.statValue, { color: COLORS.green }]}>
+            <Text style={[styles.statValue, { color: colors.green }]}>
               {formatCaseCurrency(summary.totalCollected, summary.currency)}
             </Text>
           </View>
@@ -259,7 +260,7 @@ export default function PaymentsScreen() {
                 setIsRefreshing(true);
                 void loadPayments('refresh');
               }}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -270,10 +271,10 @@ export default function PaymentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
-  summaryRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm },
+  summaryRow: { flexDirection: 'row' as const, gap: SPACING.sm, marginBottom: SPACING.sm },
   statCard: {
     flex: 1,
     backgroundColor: COLORS.surface,
@@ -283,17 +284,17 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
   },
   statLabel: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 4 },
-  statValue: { fontSize: 20, fontWeight: '800' },
+  statValue: { fontSize: 20, fontWeight: '800' as const },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
   listContent: { paddingBottom: SPACING.xxl, flexGrow: 1 },
   paymentCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -302,23 +303,23 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   paymentLeft: { flex: 1, marginRight: SPACING.sm },
-  invoiceNumber: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 2 },
+  invoiceNumber: { fontSize: 14, fontWeight: '700' as const, color: COLORS.textPrimary, marginBottom: 2 },
   clientCase: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 2 },
   paymentDate: { fontSize: 11, color: COLORS.textMuted },
-  paymentRight: { alignItems: 'flex-end', gap: 4 },
-  amount: { fontSize: 16, fontWeight: '800' },
+  paymentRight: { alignItems: 'flex-end' as const, gap: 4 },
+  amount: { fontSize: 16, fontWeight: '800' as const },
   stateContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: SPACING.xxxl * 1.5,
     gap: SPACING.sm,
   },
-  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateTitle: { fontSize: 16, fontWeight: '700' as const, color: COLORS.textPrimary },
   stateText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   retryBtn: { marginTop: SPACING.sm, minWidth: 140 },

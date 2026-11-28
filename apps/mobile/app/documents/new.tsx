@@ -3,7 +3,6 @@ import {
   Alert,
   Image,
   ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -13,7 +12,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { AppTextInput } from '../../src/components/ui/AppTextInput';
 import { AppButton } from '../../src/components/ui/AppButton';
@@ -45,6 +44,8 @@ const buildDefaultScanName = () => {
 
 export default function UploadDocumentScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ caseId?: string; clientId?: string; capture?: string }>();
 
   const [selectedFile, setSelectedFile] = useState<{
@@ -228,7 +229,7 @@ export default function UploadDocumentScreen() {
         >
           {errorMessage && (
             <View style={styles.errorBanner}>
-              <Ionicons name="alert-circle" size={16} color={COLORS.red} />
+              <Ionicons name="alert-circle" size={16} color={colors.red} />
               <Text style={styles.errorBannerText}>{errorMessage}</Text>
             </View>
           )}
@@ -240,7 +241,7 @@ export default function UploadDocumentScreen() {
               onPress={() => void captureWithCamera()}
               activeOpacity={0.75}
             >
-              <Ionicons name="camera-outline" size={28} color={COLORS.blue} />
+              <Ionicons name="camera-outline" size={28} color={colors.blue} />
               <Text style={styles.sourceTitle}>Scan Photo</Text>
               <Text style={styles.sourceSub}>Camera · Image or PDF</Text>
             </TouchableOpacity>
@@ -250,7 +251,7 @@ export default function UploadDocumentScreen() {
               onPress={() => void pickFile()}
               activeOpacity={0.75}
             >
-              <Ionicons name="cloud-upload-outline" size={28} color={COLORS.primary} />
+              <Ionicons name="cloud-upload-outline" size={28} color={colors.primary} />
               <Text style={styles.sourceTitle}>Choose File</Text>
               <Text style={styles.sourceSub}>
                 {selectedFile ? `${formatFileSize(selectedFile.size ?? 0)}` : 'PDF, DOC, Image'}
@@ -260,7 +261,7 @@ export default function UploadDocumentScreen() {
 
           {selectedFile && (
             <View style={styles.selectedFileCard}>
-              <Ionicons name="document-text-outline" size={20} color={COLORS.blue} />
+              <Ionicons name="document-text-outline" size={20} color={colors.blue} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.selectedFileName} numberOfLines={1}>
                   {selectedFile.name}
@@ -270,7 +271,7 @@ export default function UploadDocumentScreen() {
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setSelectedFile(null)}>
-                <Ionicons name="close-circle" size={20} color={COLORS.textMuted} />
+                <Ionicons name="close-circle" size={20} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
           )}
@@ -287,7 +288,7 @@ export default function UploadDocumentScreen() {
                   onPress={() => void captureWithCamera()}
                   activeOpacity={0.75}
                 >
-                  <Ionicons name="add-circle-outline" size={16} color={COLORS.blue} />
+                  <Ionicons name="add-circle-outline" size={16} color={colors.blue} />
                   <Text style={styles.addPageText}>Add Page</Text>
                 </TouchableOpacity>
               </View>
@@ -308,7 +309,7 @@ export default function UploadDocumentScreen() {
                       onPress={() => removePhoto(idx)}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     >
-                      <Ionicons name="close-circle" size={20} color={COLORS.red} />
+                      <Ionicons name="close-circle" size={20} color={colors.red} />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -337,7 +338,7 @@ export default function UploadDocumentScreen() {
                   <Ionicons
                     name="image-outline"
                     size={16}
-                    color={!effectivePdfMode ? COLORS.textInverse : COLORS.textPrimary}
+                    color={!effectivePdfMode ? colors.onPrimary : colors.textPrimary}
                   />
                   <Text
                     style={[
@@ -357,7 +358,7 @@ export default function UploadDocumentScreen() {
                   <Ionicons
                     name="document-outline"
                     size={16}
-                    color={effectivePdfMode ? COLORS.textInverse : COLORS.textPrimary}
+                    color={effectivePdfMode ? colors.onPrimary : colors.textPrimary}
                   />
                   <Text
                     style={[styles.formatText, effectivePdfMode && styles.formatTextSelected]}
@@ -463,37 +464,37 @@ export default function UploadDocumentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   scrollContent: { paddingBottom: SPACING.xxxl },
   sourceRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: SPACING.sm,
     marginBottom: SPACING.md,
   },
   sourceCard: {
     flex: 1,
     borderWidth: 1.5,
-    borderStyle: 'dashed',
+    borderStyle: 'dashed' as const,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 4,
   },
   sourceCardActive: {
     borderColor: COLORS.blue,
     backgroundColor: COLORS.blueLight,
   },
-  sourceTitle: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary },
-  sourceSub: { fontSize: 11, color: COLORS.textSecondary, textAlign: 'center' },
+  sourceTitle: { fontSize: 14, fontWeight: '700' as const, color: COLORS.textPrimary },
+  sourceSub: { fontSize: 11, color: COLORS.textSecondary, textAlign: 'center' as const },
   selectedFileCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.sm,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -502,7 +503,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.md,
   },
-  selectedFileName: { fontSize: 13, fontWeight: '700', color: COLORS.textPrimary },
+  selectedFileName: { fontSize: 13, fontWeight: '700' as const, color: COLORS.textPrimary },
   selectedFileMeta: { fontSize: 11, color: COLORS.textSecondary, marginTop: 2 },
   scanSection: {
     backgroundColor: COLORS.surface,
@@ -513,23 +514,23 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   scanHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: SPACING.xs,
   },
   addPageBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 4,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 4,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.blueLight,
   },
-  addPageText: { fontSize: 12, fontWeight: '700', color: COLORS.blue },
+  addPageText: { fontSize: 12, fontWeight: '700' as const, color: COLORS.blue },
   thumbRow: { gap: SPACING.sm, paddingVertical: SPACING.xs },
-  thumbWrapper: { position: 'relative' },
+  thumbWrapper: { position: 'relative' as const },
   thumbImage: {
     width: 84,
     height: 112,
@@ -539,7 +540,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surfaceSubtle,
   },
   pageBadge: {
-    position: 'absolute',
+    position: 'absolute' as const,
     left: 4,
     bottom: 4,
     backgroundColor: 'rgba(15, 23, 42, 0.78)',
@@ -547,24 +548,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 2,
   },
-  pageBadgeText: { fontSize: 10, fontWeight: '700', color: COLORS.textInverse },
+  pageBadgeText: { fontSize: 10, fontWeight: '700' as const, color: COLORS.textInverse },
   removeThumbBtn: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: -6,
     right: -6,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.full,
   },
   formatRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: SPACING.sm,
     marginBottom: SPACING.md,
   },
   formatBtn: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
     paddingVertical: SPACING.sm,
     paddingHorizontal: SPACING.sm,
@@ -580,11 +581,11 @@ const styles = StyleSheet.create({
   formatBtnDisabled: {
     opacity: 0.45,
   },
-  formatText: { fontSize: 12, fontWeight: '600', color: COLORS.textPrimary },
-  formatTextSelected: { color: COLORS.textInverse },
+  formatText: { fontSize: 12, fontWeight: '600' as const, color: COLORS.textPrimary },
+  formatTextSelected: { color: COLORS.onPrimary },
   label: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
@@ -600,18 +601,18 @@ const styles = StyleSheet.create({
     marginRight: SPACING.sm,
   },
   chipSelected: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  chipText: { fontSize: 12, fontWeight: '600', color: COLORS.textPrimary },
-  chipTextSelected: { color: COLORS.textInverse },
-  multiline: { minHeight: 72, textAlignVertical: 'top', paddingTop: SPACING.md },
+  chipText: { fontSize: 12, fontWeight: '600' as const, color: COLORS.textPrimary },
+  chipTextSelected: { color: COLORS.onPrimary },
+  multiline: { minHeight: 72, textAlignVertical: 'top' as const, paddingTop: SPACING.md },
   errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: SPACING.sm,
     backgroundColor: COLORS.redLight,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     marginBottom: SPACING.md,
   },
-  errorBannerText: { flex: 1, fontSize: 13, color: COLORS.redDark, fontWeight: '600' },
+  errorBannerText: { flex: 1, fontSize: 13, color: COLORS.redDark, fontWeight: '600' as const },
   submitButton: { marginTop: SPACING.md },
 });

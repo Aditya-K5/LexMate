@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../theme/useTheme';
 import { StatusBadge, StatusVariant } from './StatusBadge';
 
 interface CaseCardProps {
@@ -21,12 +21,11 @@ export const CaseCard: React.FC<CaseCardProps> = ({
   nextHearingDate,
   onPress,
 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
-    <TouchableOpacity
-      style={styles.card}
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
+    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.7}>
       <View style={styles.topRow}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
@@ -41,17 +40,16 @@ export const CaseCard: React.FC<CaseCardProps> = ({
       {nextHearingDate && (
         <View style={styles.bottomRow}>
           <Text style={styles.hearingLabel}>
-            Next Hearing:{' '}
-            <Text style={styles.hearingValue}>{nextHearingDate}</Text>
+            Next Hearing: <Text style={styles.hearingValue}>{nextHearingDate}</Text>
           </Text>
-          <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </View>
       )}
     </TouchableOpacity>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
@@ -61,14 +59,14 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: 4,
   },
   title: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     flex: 1,
     marginRight: SPACING.sm,
@@ -79,11 +77,11 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   bottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceSubtle,
+    borderTopColor: COLORS.border,
     paddingTop: SPACING.sm,
     marginTop: 2,
   },
@@ -93,7 +91,7 @@ const styles = StyleSheet.create({
   },
   hearingValue: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
   },
 });

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, ActivityIndicator, Text } from 'react-native';
+import { View, ScrollView, ActivityIndicator, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import { SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { AppButton } from '../../src/components/ui/AppButton';
 import { CaseForm, CaseFormValues } from '../../src/components/forms/CaseForm';
@@ -13,6 +13,8 @@ import { casesService, CaseWritePayload } from '../../src/services/cases.service
 export default function EditCaseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { clients, isLoading, error: clientsError, reload } = useClients();
 
   const [initialValues, setInitialValues] = useState<Partial<CaseFormValues> | null>(null);
@@ -95,7 +97,7 @@ export default function EditCaseScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.centeredText}>Loading case…</Text>
         </View>
       </SafeAreaView>
@@ -108,7 +110,7 @@ export default function EditCaseScreen() {
         <View style={styles.container}>
           <ScreenHeader title="Edit Case" showBack />
           <View style={styles.centered}>
-            <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+            <Ionicons name="alert-circle" size={36} color={colors.red} />
             <Text style={styles.centeredTitle}>Could not load this case</Text>
             <Text style={styles.centeredText}>{loadError}</Text>
             <AppButton title="Retry" onPress={loadCase} variant="outline" style={styles.retryButton} />
@@ -155,7 +157,7 @@ export default function EditCaseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -169,21 +171,21 @@ const styles = StyleSheet.create({
   },
   centered: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: SPACING.xs,
     paddingHorizontal: SPACING.lg,
   },
   centeredTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginTop: SPACING.sm,
   },
   centeredText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   retryButton: {
     marginTop: SPACING.md,

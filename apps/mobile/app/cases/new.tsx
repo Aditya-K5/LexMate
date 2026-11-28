@@ -1,8 +1,8 @@
-import React, { useCallback, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, SPACING } from '../../src/theme/tokens';
+import { SPACING, ThemeColors, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { AppButton } from '../../src/components/ui/AppButton';
 import { CaseForm, CaseFormValues } from '../../src/components/forms/CaseForm';
@@ -11,10 +11,25 @@ import { casesService, CaseWritePayload } from '../../src/services/cases.service
 
 export default function NewCaseScreen() {
   const router = useRouter();
+  const styles = useThemedStyles(createStyles);
   const { clients, isLoading, error: clientsError, reload } = useClients();
 
+  const [autoCaseNumber, setAutoCaseNumber] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    casesService
+      .getNextCaseNumber()
+      .then((nextNum) => {
+        if (active) setAutoCaseNumber(nextNum);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = useCallback(
     async (values: CaseFormValues) => {
@@ -23,7 +38,6 @@ export default function NewCaseScreen() {
 
       const payload: CaseWritePayload = {
         clientId: values.clientId,
-        caseNumber: values.caseNumber.trim(),
         caseType: values.caseType.trim(),
         court: values.court.trim(),
         title: values.title.trim(),
@@ -61,6 +75,7 @@ export default function NewCaseScreen() {
         >
           <CaseForm
             mode="create"
+            autoCaseNumber={autoCaseNumber}
             clients={clients}
             isLoadingClients={isLoading}
             clientsError={clientsError}
@@ -86,7 +101,7 @@ export default function NewCaseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,

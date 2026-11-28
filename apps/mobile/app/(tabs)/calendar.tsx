@@ -2,7 +2,6 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -12,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { DatePickerStrip, DayItem } from '../../src/components/ui/DatePickerStrip';
 import {
   CalendarDateMarkers,
@@ -56,6 +55,8 @@ const shiftDate = (isoDate: string, days: number): string => {
 
 export default function CalendarScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const todayIso = new Date().toISOString().slice(0, 10);
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [hearings, setHearings] = useState<HearingItem[]>([]);
@@ -154,7 +155,7 @@ export default function CalendarScreen() {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.stateText}>Loading schedule…</Text>
         </View>
       );
@@ -163,7 +164,7 @@ export default function CalendarScreen() {
     if (error) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={36} color={colors.red} />
           <Text style={styles.stateTitle}>Could not load calendar</Text>
           <Text style={styles.stateText}>{error}</Text>
           <AppButton
@@ -179,7 +180,7 @@ export default function CalendarScreen() {
     if (selectedHearings.length === 0 && selectedTasks.length === 0) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="calendar-outline" size={40} color={COLORS.textMuted} />
+          <Ionicons name="calendar-outline" size={40} color={colors.textMuted} />
           <Text style={styles.stateTitle}>No events on this date</Text>
           <Text style={styles.stateText}>
             Schedule a hearing or deadline to keep your practice calendar up to date.
@@ -198,10 +199,10 @@ export default function CalendarScreen() {
         {selectedHearings.map((hearing) => {
           const accentColor =
             hearing.status === 'COMPLETED'
-              ? COLORS.green
+              ? colors.green
               : hearing.status === 'ADJOURNED'
-                ? COLORS.amber
-                : COLORS.blue;
+                ? colors.amber
+                : colors.blue;
 
           return (
             <ScheduleCard
@@ -225,7 +226,7 @@ export default function CalendarScreen() {
             subtitle={`Task Deadline${task.case ? ` · ${task.case.title}` : ''} · ${task.priority}`}
             badgeLabel="DEADLINE"
             badgeVariant="DEADLINE"
-            accentColor={COLORS.red}
+            accentColor={colors.red}
             onPress={() => router.push(`/tasks/edit?id=${task.id}`)}
           />
         ))}
@@ -244,14 +245,14 @@ export default function CalendarScreen() {
               onPress={() => setSelectedDate(shiftDate(selectedDate, -7))}
               accessibilityLabel="Previous Week"
             >
-              <Ionicons name="chevron-back" size={18} color={COLORS.textPrimary} />
+              <Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.iconBtn}
               onPress={() => setSelectedDate(shiftDate(selectedDate, 7))}
               accessibilityLabel="Next Week"
             >
-              <Ionicons name="chevron-forward" size={18} color={COLORS.textPrimary} />
+              <Ionicons name="chevron-forward" size={18} color={colors.textPrimary} />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.iconBtn, isMonthModalVisible && styles.iconBtnActive]}
@@ -261,11 +262,11 @@ export default function CalendarScreen() {
               <Ionicons
                 name={isMonthModalVisible ? 'calendar' : 'calendar-outline'}
                 size={18}
-                color={isMonthModalVisible ? COLORS.textInverse : COLORS.blue}
+                color={isMonthModalVisible ? colors.onPrimary : colors.blue}
               />
             </TouchableOpacity>
             <TouchableOpacity style={styles.addButton} onPress={handleAddEvent} activeOpacity={0.8}>
-              <Ionicons name="add" size={22} color={COLORS.textInverse} />
+              <Ionicons name="add" size={22} color={colors.onPrimary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -295,7 +296,7 @@ export default function CalendarScreen() {
                 setIsRefreshing(true);
                 void loadCalendar('refresh');
               }}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -316,17 +317,17 @@ export default function CalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     paddingVertical: SPACING.sm,
   },
-  title: { fontSize: 24, fontWeight: '800', color: COLORS.textPrimary },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  title: { fontSize: 24, fontWeight: '800' as const, color: COLORS.textPrimary },
+  headerActions: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },
   iconBtn: {
     width: 34,
     height: 34,
@@ -334,8 +335,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   iconBtnActive: {
     backgroundColor: COLORS.primary,
@@ -346,32 +347,32 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginLeft: SPACING.xs,
   },
   dateHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginTop: SPACING.xs,
     marginBottom: SPACING.sm,
   },
-  dateHeaderText: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
-  todayLink: { fontSize: 13, fontWeight: '700', color: COLORS.blue },
+  dateHeaderText: { fontSize: 15, fontWeight: '700' as const, color: COLORS.textPrimary },
+  todayLink: { fontSize: 13, fontWeight: '700' as const, color: COLORS.blue },
   timelineContent: { paddingBottom: SPACING.xxl, flexGrow: 1 },
   stateContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: SPACING.xxxl * 2,
     gap: SPACING.sm,
   },
-  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateTitle: { fontSize: 16, fontWeight: '700' as const, color: COLORS.textPrimary },
   stateText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   retryBtn: { marginTop: SPACING.sm, minWidth: 150 },

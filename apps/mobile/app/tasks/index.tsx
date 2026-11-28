@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -12,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { FilterPills } from '../../src/components/ui/FilterPills';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
@@ -30,6 +29,8 @@ import { formatCaseDate } from '../../src/services/cases.service';
 
 export default function TasksScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [selectedFilter, setSelectedFilter] = useState<TaskFilter>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -95,7 +96,7 @@ export default function TasksScreen() {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.stateText}>Loading tasks…</Text>
         </View>
       );
@@ -104,7 +105,7 @@ export default function TasksScreen() {
     if (error) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="alert-circle" size={36} color={COLORS.red} />
+          <Ionicons name="alert-circle" size={36} color={colors.red} />
           <Text style={styles.stateTitle}>Could not load tasks</Text>
           <Text style={styles.stateText}>{error}</Text>
           <AppButton
@@ -120,7 +121,7 @@ export default function TasksScreen() {
     if (tasks.length === 0) {
       return (
         <View style={styles.stateContainer}>
-          <Ionicons name="checkbox-outline" size={40} color={COLORS.textMuted} />
+          <Ionicons name="checkbox-outline" size={40} color={colors.textMuted} />
           <Text style={styles.stateTitle}>No tasks found</Text>
           <Text style={styles.stateText}>
             Add court filing deadlines, research items, or client follow-ups.
@@ -145,7 +146,7 @@ export default function TasksScreen() {
             <Ionicons
               name={completed ? 'checkmark-circle' : 'ellipse-outline'}
               size={24}
-              color={completed ? COLORS.green : COLORS.textMuted}
+              color={completed ? colors.green : colors.textMuted}
               style={styles.checkIcon}
             />
           </TouchableOpacity>
@@ -179,7 +180,7 @@ export default function TasksScreen() {
               onPress={() => router.push('/tasks/new')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="add" size={24} color={COLORS.textPrimary} />
+              <Ionicons name="add" size={24} color={colors.textPrimary} />
             </TouchableOpacity>
           }
         />
@@ -207,7 +208,7 @@ export default function TasksScreen() {
                 setIsRefreshing(true);
                 void loadTasks('refresh');
               }}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
         >
@@ -218,13 +219,13 @@ export default function TasksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) => ({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1, paddingHorizontal: SPACING.lg },
   listContent: { paddingVertical: SPACING.sm, paddingBottom: SPACING.xxl, flexGrow: 1 },
   taskCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -236,24 +237,24 @@ const styles = StyleSheet.create({
   taskInfo: { flex: 1, marginRight: SPACING.sm },
   taskTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: COLORS.textPrimary,
     marginBottom: 2,
   },
-  completedTitle: { textDecorationLine: 'line-through', color: COLORS.textMuted },
+  completedTitle: { textDecorationLine: 'line-through' as const, color: COLORS.textMuted },
   taskSub: { fontSize: 12, color: COLORS.textSecondary },
   stateContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: SPACING.xxxl * 2,
     gap: SPACING.sm,
   },
-  stateTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  stateTitle: { fontSize: 16, fontWeight: '700' as const, color: COLORS.textPrimary },
   stateText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     paddingHorizontal: SPACING.lg,
   },
   retryBtn: { marginTop: SPACING.sm, minWidth: 140 },
