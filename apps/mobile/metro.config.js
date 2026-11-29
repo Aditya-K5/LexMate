@@ -26,8 +26,13 @@ config.resolver.emptyModulePath = path.resolve(
   'node_modules/metro-runtime/src/modules/empty-module.js',
 );
 
-// 4. Clean server config
-if (config.server && 'tls' in config.server) {
+// 4. Keep Metro serverRoot anchored to apps/mobile so export:embed entry paths resolve cleanly
+config.projectRoot = projectRoot;
+config.server = {
+  ...(config.server || {}),
+  unstable_serverRoot: projectRoot,
+};
+if ('tls' in config.server) {
   delete config.server.tls;
 }
 
