@@ -218,10 +218,7 @@ export class AuthService {
    * Refresh JWT access token with a valid, non-revoked database session.
    */
   async refreshToken(dto: RefreshTokenDto, context?: RequestClientContext): Promise<AuthResponse> {
-    const refreshSecret = this.configService.get<string>(
-      'JWT_REFRESH_SECRET',
-      'kanoondeck_default_refresh_secret_dev_2026',
-    );
+    const refreshSecret = this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
 
     let payload: JwtPayload;
     try {
@@ -405,13 +402,10 @@ export class AuthService {
    * Generate access and refresh token pair.
    */
   private async generateTokens(payload: JwtPayload) {
-    const accessSecret = this.configService.get<string>('JWT_SECRET', 'kanoondeck_default_secret_dev');
+    const accessSecret = this.configService.getOrThrow<string>('JWT_SECRET');
     const accessExpiresIn = this.configService.get<string>('JWT_EXPIRES_IN', '7d');
 
-    const refreshSecret = this.configService.get<string>(
-      'JWT_REFRESH_SECRET',
-      'kanoondeck_default_refresh_secret_dev_2026',
-    );
+    const refreshSecret = this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
@@ -423,7 +417,7 @@ export class AuthService {
         },
         {
           secret: accessSecret,
-          expiresIn: '7d',
+          expiresIn: accessExpiresIn as `${number}${'s' | 'm' | 'h' | 'd'}` | number,
         },
       ),
       this.jwtService.signAsync(

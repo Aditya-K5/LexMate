@@ -222,7 +222,7 @@ export class DocumentStorageService {
   }
 
   private sign(payload: string): string {
-    const secret = this.configService.get<string>('JWT_SECRET', 'kanoondeck_default_secret_dev');
+    const secret = this.configService.getOrThrow<string>('JWT_SECRET');
     return crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   }
 

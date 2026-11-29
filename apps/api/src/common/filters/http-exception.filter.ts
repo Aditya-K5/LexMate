@@ -31,7 +31,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       const resObj = exceptionResponse as Record<string, unknown>;
       message = (resObj['message'] as string) || message;
       errors = resObj['errors'] || resObj['message'] || null;
-    } else if (exception instanceof Error) {
+    } else if (exception instanceof Error && process.env.NODE_ENV !== 'production') {
       message = exception.message;
     }
 

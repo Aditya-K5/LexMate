@@ -59,10 +59,19 @@ export const getHostFromExpo = (): string | null => {
   return null;
 };
 
+const rawEnv = process.env.EXPO_PUBLIC_ENV;
+const environment: 'development' | 'staging' | 'production' =
+  rawEnv === 'staging' || rawEnv === 'production' ? rawEnv : 'development';
+
 export const getInitialApiUrl = (): string => {
-  // 1. Web environment always uses localhost
+  // 0. Explicit production/staging API URL always takes precedence over local detection
+  if (environment === 'production' && process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
+
+  // 1. Web environment always uses localhost unless overridden
   if (Platform.OS === 'web') {
-    return process.env.EXPO_PUBLIC_WEB_API_URL || `http://localhost:${API_PORT}${API_PREFIX}`;
+    return process.env.EXPO_PUBLIC_WEB_API_URL || process.env.EXPO_PUBLIC_API_URL || `http://localhost:${API_PORT}${API_PREFIX}`;
   }
 
   // 2. Android Emulator always uses 10.0.2.2 loopback alias
@@ -70,7 +79,7 @@ export const getInitialApiUrl = (): string => {
     return process.env.EXPO_PUBLIC_EMULATOR_API_URL || `http://10.0.2.2:${API_PORT}${API_PREFIX}`;
   }
 
-  // 3. Physical Android & native devices: use PC LAN IP
+  // 3. Physical Android & native devices: use explicit API URL or PC LAN IP
   const lanIp =
     getHostFromExpo() ||
     process.env.EXPO_PUBLIC_LAN_IP ||
@@ -78,10 +87,6 @@ export const getInitialApiUrl = (): string => {
 
   return process.env.EXPO_PUBLIC_API_URL || `http://${lanIp}:${API_PORT}${API_PREFIX}`;
 };
-
-const rawEnv = process.env.EXPO_PUBLIC_ENV;
-const environment: 'development' | 'staging' | 'production' =
-  rawEnv === 'staging' || rawEnv === 'production' ? rawEnv : 'development';
 
 export const ENV = {
   apiUrl: getInitialApiUrl() || 'http://localhost:4000/api/v1',
