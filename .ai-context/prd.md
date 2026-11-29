@@ -1,8 +1,8 @@
-# LexMate - Product Requirements Document
+# KanoonDeck - Product Requirements Document
 
 ## 1. Product Overview
 
-LexMate is a mobile-first legal practice management SaaS for lawyers and law firms.
+KanoonDeck is a mobile-first legal practice management SaaS for lawyers and law firms.
 
 The product gives a lawyer one workspace to manage:
 - Cases
@@ -21,7 +21,7 @@ Primary platform: Android and iOS mobile app.
 
 Lawyers often manage case information, hearing dates, documents, client communication, tasks, and payments across disconnected tools.
 
-LexMate aims to centralize these workflows so a lawyer can quickly understand:
+KanoonDeck aims to centralize these workflows so a lawyer can quickly understand:
 - What needs attention today
 - Which hearings are upcoming
 - Which deadlines are approaching
@@ -73,13 +73,13 @@ LexMate aims to centralize these workflows so a lawyer can quickly understand:
 - Upcoming actions
 
 ### Cases
-- Create, view, update, archive cases
-- Case number
+- Create, view, update, delete, archive cases
+- Automatic sequential case number (`YYYY-NNN`, resetting each year)
 - Case type
 - Court
 - Client
 - Status
-- Next hearing
+- Next hearing (bidirectionally synced with Calendar)
 - Case summary
 - Case timeline
 - Case documents
@@ -87,7 +87,8 @@ LexMate aims to centralize these workflows so a lawyer can quickly understand:
 - Financial information
 
 ### Calendar & Hearings
-- Day/month/date-strip views
+- 7-day week strip + floating Monthly Calendar with 12-year browser and Hearing/Deadline markers
+- `DD/MM/YYYY` display and input format
 - Hearings
 - Client meetings
 - Filing deadlines

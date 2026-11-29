@@ -46,7 +46,7 @@ export async function bootstrap() {
   app.useGlobalInterceptors(new LoggingInterceptor(), new TransformInterceptor());
 
   await app.listen(port);
-  logger.log(`LexMate API is running on http://localhost:${port}/${apiPrefix.replace(/^\//, '')}`);
+  logger.log(`KanoonDeck API is running on http://localhost:${port}/${apiPrefix.replace(/^\//, '')}`);
   logger.log(`Health check: http://localhost:${port}/${apiPrefix.replace(/^\//, '')}/health`);
   return app;
 }

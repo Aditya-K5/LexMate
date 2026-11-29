@@ -24,7 +24,7 @@ import { NotificationsService } from '../src/modules/notifications/notifications
  */
 async function runTests() {
   console.log('==============================================================');
-  console.log(' LEXMATE MODULES 10-15 VERIFICATION SUITE');
+  console.log(' KANOONDECK MODULES 10-15 VERIFICATION SUITE');
   console.log('==============================================================');
 
   const ORG_A = '11111111-1111-4111-8111-111111111111';

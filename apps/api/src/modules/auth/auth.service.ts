@@ -23,7 +23,7 @@ import {
   ROLE_PERMISSIONS,
   SafeUser,
   UserRole,
-} from '@lexmate/types';
+} from '@kanoondeck/types';
 import { Role, User as PrismaUser, Organization as PrismaOrg } from '@prisma/client';
 
 export interface RequestClientContext {
@@ -220,7 +220,7 @@ export class AuthService {
   async refreshToken(dto: RefreshTokenDto, context?: RequestClientContext): Promise<AuthResponse> {
     const refreshSecret = this.configService.get<string>(
       'JWT_REFRESH_SECRET',
-      'lexmate_default_refresh_secret_dev_2026',
+      'kanoondeck_default_refresh_secret_dev_2026',
     );
 
     let payload: JwtPayload;
@@ -405,12 +405,12 @@ export class AuthService {
    * Generate access and refresh token pair.
    */
   private async generateTokens(payload: JwtPayload) {
-    const accessSecret = this.configService.get<string>('JWT_SECRET', 'lexmate_default_secret_dev');
+    const accessSecret = this.configService.get<string>('JWT_SECRET', 'kanoondeck_default_secret_dev');
     const accessExpiresIn = this.configService.get<string>('JWT_EXPIRES_IN', '7d');
 
     const refreshSecret = this.configService.get<string>(
       'JWT_REFRESH_SECRET',
-      'lexmate_default_refresh_secret_dev_2026',
+      'kanoondeck_default_refresh_secret_dev_2026',
     );
 
     const [accessToken, refreshToken] = await Promise.all([

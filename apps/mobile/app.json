@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "LexMate",
-    "slug": "lexmate",
+    "name": "KanoonDeck",
+    "slug": "kanoondeck",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "lexmate",
+    "scheme": "kanoondeck",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.lexmate.app"
+      "bundleIdentifier": "com.kanoondeck.app"
     },
     "android": {
-      "package": "com.lexmate.app"
+      "package": "com.kanoondeck.app"
     },
     "web": {
       "bundler": "metro"
@@ -22,8 +22,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Allow LexMate to access your camera to scan legal documents and take profile photos.",
-          "photosPermission": "Allow LexMate to choose a profile photo from your gallery."
+          "cameraPermission": "Allow KanoonDeck to access your camera to scan legal documents and take profile photos.",
+          "photosPermission": "Allow KanoonDeck to choose a profile photo from your gallery."
         }
       ]
     ]

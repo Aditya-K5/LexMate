@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { SafeUser } from '@lexmate/types';
+import { SafeUser } from '@kanoondeck/types';
 
 export interface AuthenticatedUser {
   id: string;

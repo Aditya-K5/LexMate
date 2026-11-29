@@ -1,8 +1,8 @@
-# LexMate - UI/UX Direction
+# KanoonDeck - UI/UX Direction
 
 ## 1. Design Principles
 
-LexMate should feel like a premium professional productivity tool for lawyers.
+KanoonDeck should feel like a premium professional productivity tool for lawyers.
 
 Principles:
 - Clean
@@ -20,7 +20,7 @@ The UI should prioritize the lawyer's next action and important deadlines.
 
 The current direction is:
 - iOS-style mobile UI
-- Light/clean surfaces
+- Light and Obsidian Dark themes (`Light`, `Dark`, `System Auto` switcher in Settings via `useTheme` / `WeakMap`-cached `useThemedStyles`)
 - Deep navy/blue primary accents
 - Rounded cards
 - Subtle shadows
@@ -28,6 +28,8 @@ The current direction is:
 - Simple professional iconography
 - Generous spacing
 - Clear status indicators
+- `DD/MM/YYYY` date scheme across displays, forms, and validation
+- Cross-platform `ActionSheetModal` for multi-option menus (avoiding Android's 3-button `Alert.alert` limit)
 
 Avoid:
 - Excessive gradients

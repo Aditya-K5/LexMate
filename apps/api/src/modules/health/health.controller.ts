@@ -16,7 +16,7 @@ export class HealthController {
 
     return {
       status: dbStatus === 'healthy' ? 'ok' : 'degraded',
-      service: 'LexMate API',
+      service: 'KanoonDeck API',
       version: '0.1.0',
       database: dbStatus,
       uptimeSeconds: Math.floor(process.uptime()),

@@ -157,8 +157,8 @@ export default function AiScreen() {
 
   const handleHelp = () => {
     Alert.alert(
-      'LexMate AI Assistant (PRO)',
-      'LexMate AI indexes your case pleadings, hearing notices, and orders to give instant citations and legal summaries.',
+      'KanoonDeck AI Assistant (PRO)',
+      'KanoonDeck AI indexes your case pleadings, hearing notices, and orders to give instant citations and legal summaries.',
     );
   };
 
@@ -194,7 +194,7 @@ export default function AiScreen() {
                 <View style={styles.iconCircle}>
                   <MaterialCommunityIcons name="chip" size={34} color={colors.blue} />
                 </View>
-                <Text style={styles.title}>Ask LexMate AI</Text>
+                <Text style={styles.title}>Ask KanoonDeck AI</Text>
                 <Text style={styles.subtitle}>
                   Get instant answers, summaries, and insights from your case documents.
                 </Text>
@@ -253,7 +253,7 @@ export default function AiScreen() {
               {loading && (
                 <View style={styles.loadingBubble}>
                   <ActivityIndicator size="small" color={colors.blue} />
-                  <Text style={styles.loadingText}>LexMate AI is drafting reply...</Text>
+                  <Text style={styles.loadingText}>KanoonDeck AI is drafting reply...</Text>
                 </View>
               )}
             </View>

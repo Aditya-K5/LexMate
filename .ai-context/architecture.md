@@ -1,8 +1,8 @@
-# LexMate - Project Architecture
+# KanoonDeck - Project Architecture
 
 ## 1. High-Level Architecture
 
-LexMate uses a monorepo with a React Native mobile client and a modular NestJS backend.
+KanoonDeck uses a monorepo with a React Native mobile client and a modular NestJS backend.
 
 ```text
                     React Native + Expo
@@ -66,7 +66,7 @@ LexMate uses a monorepo with a React Native mobile client and a modular NestJS b
 ## 3. Repository Structure
 
 ```text
-LexMate/
+KanoonDeck/
 ├── apps/
 │   ├── mobile/
 │   └── api/
@@ -198,7 +198,7 @@ Do not call an AI provider directly from the mobile app.
 
 ```text
 Mobile
-  -> LexMate API
+  -> KanoonDeck API
   -> AI module/service
   -> LLM provider
 ```

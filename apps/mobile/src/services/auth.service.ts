@@ -5,7 +5,7 @@ import type {
   RegisterPayload,
   SafeUser,
   Organization,
-} from '@lexmate/types';
+} from '@kanoondeck/types';
 
 export const authService = {
   login: async (payload: LoginPayload): Promise<AuthResponse> => {

@@ -12,7 +12,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Permission } from '@lexmate/types';
+import { Permission } from '@kanoondeck/types';
 import { HearingsService } from './hearings.service';
 import { CreateHearingDto } from './dto/create-hearing.dto';
 import { UpdateHearingDto } from './dto/update-hearing.dto';

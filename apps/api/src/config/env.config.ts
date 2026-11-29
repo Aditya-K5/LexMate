@@ -28,9 +28,9 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     throw new Error('Environment validation failed: PORT must be a positive number');
   }
 
-  const jwtSecret = String(config.JWT_SECRET ?? 'lexmate_default_secret_dev');
+  const jwtSecret = String(config.JWT_SECRET ?? 'kanoondeck_default_secret_dev');
   const jwtRefreshSecret = String(
-    config.JWT_REFRESH_SECRET ?? 'lexmate_default_refresh_secret_dev_2026',
+    config.JWT_REFRESH_SECRET ?? 'kanoondeck_default_refresh_secret_dev_2026',
   );
   if (jwtSecret.length < 8 || jwtRefreshSecret.length < 8) {
     throw new Error('Environment validation failed: JWT secrets must be at least 8 characters');

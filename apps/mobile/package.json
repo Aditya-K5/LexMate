@@ -1,5 +1,5 @@
 {
-  "name": "@lexmate/mobile",
+  "name": "@kanoondeck/mobile",
   "version": "0.1.0",
   "private": true,
   "main": "expo-router/entry",
@@ -16,7 +16,7 @@
     "@babel/runtime": "^8.0.5",
     "@expo/metro-runtime": "~4.0.1",
     "@expo/vector-icons": "^14.0.4",
-    "@lexmate/types": "workspace:*",
+    "@kanoondeck/types": "workspace:*",
     "expo": "~52.0.49",
     "expo-constants": "~17.0.7",
     "expo-document-picker": "~13.0.3",

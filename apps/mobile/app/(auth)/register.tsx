@@ -89,7 +89,7 @@ export default function RegisterScreen() {
               />
             </View>
             <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>Set up your practice on LexMate</Text>
+            <Text style={styles.subtitle}>Set up your practice on KanoonDeck</Text>
           </View>
 
           {/* Form Card */}

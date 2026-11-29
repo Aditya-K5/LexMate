@@ -1,8 +1,8 @@
-# LexMate - Project Memory
+# KanoonDeck - Project Memory
 
 ## 1. Project Memory
 
-Project name: LexMate
+Project name: KanoonDeck (formerly LexMate)
 
 Product type: Mobile-first legal practice management SaaS.
 
@@ -159,7 +159,7 @@ Authorization must be enforced server-side. Organization/tenant isolation is man
 
 ## 6. Agent Instructions
 
-When working on LexMate:
+When working on KanoonDeck:
 - Read this memory before making architectural decisions.
 - Treat `prd.md` as the product requirements source.
 - Treat `architecture.md` as the technical architecture source.
@@ -289,4 +289,33 @@ device) still needs to be run by a human. See "Requiring Human Review".
 ## Phase 7 Not Started
 Calendar, Documents, Payments, AI, and Notifications remain untouched as
 instructed.
+
+---
+
+# Recent Updates (2026-11-28 to 2026-11-29)
+
+## Rebrand: LexMate -> KanoonDeck
+- Renamed root package (`kanoondeck@0.1.0`), workspace packages (`@kanoondeck/api`, `@kanoondeck/mobile`, `@kanoondeck/types`), Expo config (`app.json` name/slug/scheme/bundle/package), mobile `.env`, UI copy, storage keys (`kanoondeck_*`), and API service/log labels to **KanoonDeck**.
+- Updated primary PostgreSQL practice user email from `advocate@lexmate.app` to `advocate@kanoondeck.app`.
+
+## UI, Theme & Date Scheme
+- **Obsidian Dark Mode**: Implemented full Light/Dark/System theme switching (`useTheme`, `WeakMap`-cached `useThemedStyles`, Settings theme picker).
+- **DD/MM/YYYY Date Scheme**: Centralized `formatDateDDMMYYYY`, `isoToDisplayDate`, `parseDisplayDateToIso`, `getLocalTodayIso`, `getLocalTodayDisplay`, and `normalizeHearingIso` in `apps/mobile/src/utils/date.ts` across all displays, forms, and validation while storing ISO timestamps in API/DB.
+- **Navigation & Form Fixes**:
+  - Automatic year-based `YYYY-NNN` case numbering (`GET /cases/next-number`, `computeNextSequentialCaseNumber`).
+  - Fixed Case Summary multiline text overlap (`AppTextInput` + `CaseForm`).
+  - Removed "Practice Overview" above Home user name and Practice/Role fields from Profile.
+  - Added 12-year browsing (`MonthlyCalendarModal`) and `ActionSheetModal` replacing >3-button `Alert.alert` menus on Android.
+  - Configured Metro `watchFolders` in `apps/mobile/metro.config.js` to avoid watching unrelated root folders.
+
+## Bidirectional Sync & Case Deletion
+- **API (`apps/api`)**:
+  - `POST /cases` returns created `hearings` and schedules `HEARING_REMINDER` notifications.
+  - `PATCH /cases/:id` syncs `nextHearingDate` updates/clears with the linked `SCHEDULED` Calendar hearing.
+  - `PATCH /hearings/:id` and `DELETE /hearings/:id` recompute parent `Case.nextHearingDate`.
+  - Added `DELETE /cases/:id` (`Permission.CASE_DELETE`).
+- **Mobile (`apps/mobile`)**:
+  - Updated `sync-engine.ts`, `cases.service.ts`, and `hearings.service.ts` to persist synced hearings, support `casesService.remove`, filter in-flight `DELETE` outbox ops, and prune orphaned local auto-hearings.
+  - Fixed `buildWeekDays` (`length: 6` -> `length: 7`) in `app/(tabs)/calendar.tsx` so Sundays appear and query properly, and removed duplicate hearing synthesis in `local-hydrator.ts`.
+  - Verified on `Pixel_10` Android emulator and automated API suites (`auth-and-authz.spec.ts` 11/11, `cases.http-spec.ts` 61/61).
 

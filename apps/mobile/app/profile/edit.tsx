@@ -200,7 +200,7 @@ export default function EditProfileScreen() {
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Email</Text>
-              <Text style={styles.infoValue}>{user?.email ?? 'offline@lexmate.local'}</Text>
+              <Text style={styles.infoValue}>{user?.email ?? 'offline@kanoondeck.local'}</Text>
             </View>
           </View>
 

@@ -21,7 +21,7 @@ import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { CurrentTenant } from './decorators/current-tenant.decorator';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
-import { AuthResponse } from '@lexmate/types';
+import { AuthResponse } from '@kanoondeck/types';
 
 @Controller('auth')
 export class AuthController {

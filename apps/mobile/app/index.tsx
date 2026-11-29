@@ -39,7 +39,7 @@ export default function WelcomeScreen() {
           </View>
 
           {/* Title */}
-          <Text style={styles.title}>LexMate</Text>
+          <Text style={styles.title}>KanoonDeck</Text>
 
           {/* Subtitle */}
           <Text style={styles.subtitle}>Your Practice. Organized.</Text>

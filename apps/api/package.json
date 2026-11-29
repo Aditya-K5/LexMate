@@ -1,5 +1,5 @@
 {
-  "name": "@lexmate/api",
+  "name": "@kanoondeck/api",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -19,7 +19,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@lexmate/types": "workspace:*",
+    "@kanoondeck/types": "workspace:*",
     "@nestjs/common": "^11.0.10",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.10",

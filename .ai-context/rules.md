@@ -1,4 +1,4 @@
-# LexMate - Coding Rules
+# KanoonDeck - Coding Rules
 UI IMPLEMENTATION RULE:
 
 The approved Figma design is the visual source of truth.

@@ -190,7 +190,7 @@ importers:
 
   apps/api:
     dependencies:
-      '@lexmate/types':
+      '@kanoondeck/types':
         specifier: workspace:*
         version: link:../../packages/types
       '@nestjs/common':
@@ -275,7 +275,7 @@ importers:
       '@expo/vector-icons':
         specifier: ^14.0.4
         version: 14.0.4
-      '@lexmate/types':
+      '@kanoondeck/types':
         specifier: workspace:*
         version: link:../../packages/types
       expo:

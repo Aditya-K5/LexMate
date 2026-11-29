@@ -7,24 +7,24 @@ import type {
   Organization,
   RegisterPayload,
   SafeUser,
-} from '@lexmate/types';
+} from '@kanoondeck/types';
 import { SecureStorage } from '../lib/secure-store';
 import { ApiError, isOfflineOrNetworkError } from '../lib/api-client';
 import { authService } from '../services/auth.service';
 import { localDb } from '../lib/local-storage';
 import { syncEngine } from '../lib/sync-engine';
 
-const TOKEN_KEY = 'lexmate_auth_token';
-const REFRESH_TOKEN_KEY = 'lexmate_refresh_token';
-const PROFILE_CACHE_KEY = 'lexmate_cached_profile';
-const GUEST_PROFILE_KEY = 'lexmate_guest_profile';
-const AVATAR_DIR = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? ''}lexmate_db/`;
+const TOKEN_KEY = 'kanoondeck_auth_token';
+const REFRESH_TOKEN_KEY = 'kanoondeck_refresh_token';
+const PROFILE_CACHE_KEY = 'kanoondeck_cached_profile';
+const GUEST_PROFILE_KEY = 'kanoondeck_guest_profile';
+const AVATAR_DIR = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? ''}kanoondeck_db/`;
 
 const DEFAULT_GUEST_USER: SafeUser = {
   id: 'guest_user_local',
   organizationId: 'local_org',
   name: 'Offline Advocate',
-  email: 'offline@lexmate.local',
+  email: 'offline@kanoondeck.local',
   role: 'LAWYER',
   isActive: true,
   avatarUrl: null,

@@ -38,7 +38,7 @@ async function runHttpAuthTest() {
   const baseUrl = `http://localhost:${port}/api/v1`;
 
   const prisma = app.get(PrismaService);
-  const testEmail = `http.test.${Date.now()}@lexmatetest.com`;
+  const testEmail = `http.test.${Date.now()}@kanoondecktest.com`;
   const testPassword = 'Password2026!';
   let createdOrgId: string | null = null;
 

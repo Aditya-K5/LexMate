@@ -26,7 +26,7 @@ import { PrismaService } from '../dist/prisma/prisma.service';
  */
 async function runCasesApiTest() {
   console.log('==============================================================');
-  console.log(' LEXMATE PHASE 6: CASES API VERIFICATION SUITE');
+  console.log(' KANOONDECK PHASE 6: CASES API VERIFICATION SUITE');
   console.log('==============================================================');
 
   const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'] });
@@ -74,7 +74,7 @@ async function runCasesApiTest() {
 
   const registerOrg = async (label: string) => {
     const res = await call('POST', '/auth/register', null, {
-      email: `cases.${label}.${stamp}@lexmatetest.com`,
+      email: `cases.${label}.${stamp}@kanoondecktest.com`,
       password,
       name: `Advocate ${label}`,
       organizationName: `${label} Chambers`,

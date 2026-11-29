@@ -77,7 +77,7 @@ export default function LoginScreen() {
               />
             </View>
             <Text style={styles.title}>Welcome back</Text>
-            <Text style={styles.subtitle}>Log in to your LexMate practice account</Text>
+            <Text style={styles.subtitle}>Log in to your KanoonDeck practice account</Text>
           </View>
 
           {/* Form Card */}

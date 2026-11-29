@@ -1,5 +1,5 @@
 // ==========================================
-// LexMate Core Domain Types
+// KanoonDeck Core Domain Types
 // ==========================================
 
 export type UserRole = 'ADMIN' | 'LAWYER' | 'ASSOCIATE' | 'STAFF';

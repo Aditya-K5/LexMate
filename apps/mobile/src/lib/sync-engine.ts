@@ -23,7 +23,7 @@ import type { TaskItem } from '../services/tasks.service';
 import type { PaymentItem } from '../services/payments.service';
 import type { DocumentItem } from '../services/documents.service';
 
-const TOKEN_KEY = 'lexmate_auth_token';
+const TOKEN_KEY = 'kanoondeck_auth_token';
 const RECORD_CHUNK_SIZE = 5;
 const FILE_CHUNK_RAW_BYTES = 192 * 1024; // 192 KB raw bytes -> ~256 KB base64 per chunk
 
@@ -108,7 +108,7 @@ class SyncEngine {
     await this.refreshStatus();
 
     try {
-      const rawPrefs = await SecureStorage.getItem('lexmate_user_settings');
+      const rawPrefs = await SecureStorage.getItem('kanoondeck_user_settings');
       if (rawPrefs && (JSON.parse(rawPrefs) as { autoSync?: boolean }).autoSync === false) {
         return;
       }

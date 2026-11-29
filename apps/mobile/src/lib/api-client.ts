@@ -1,7 +1,7 @@
 import { ENV } from '../constants/env';
 import { SecureStorage } from './secure-store';
 
-const TOKEN_KEY = 'lexmate_auth_token';
+const TOKEN_KEY = 'kanoondeck_auth_token';
 
 export class ApiError extends Error {
   constructor(
@@ -52,7 +52,7 @@ interface ApiEnvelope<T> {
 }
 
 /**
- * The LexMate API wraps every successful response in a
+ * The KanoonDeck API wraps every successful response in a
  * `{ success, data, timestamp }` envelope (TransformInterceptor).
  * Domain entities never contain both `success` and `data` keys, so this
  * check is a safe discriminator for the transport envelope.

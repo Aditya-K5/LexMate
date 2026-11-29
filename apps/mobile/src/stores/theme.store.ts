@@ -5,7 +5,7 @@ import { DARK_COLORS, LIGHT_COLORS, ThemeColors, ThemeMode } from '../theme/toke
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-const THEME_STORAGE_KEY = 'lexmate_theme_mode';
+const THEME_STORAGE_KEY = 'kanoondeck_theme_mode';
 
 let appearanceSubscription: { remove: () => void } | null = null;
 

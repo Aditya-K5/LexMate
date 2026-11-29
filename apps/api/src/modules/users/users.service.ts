@@ -8,7 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import * as bcrypt from 'bcryptjs';
-import { SafeUser } from '@lexmate/types';
+import { SafeUser } from '@kanoondeck/types';
 import { User as PrismaUser } from '@prisma/client';
 
 @Injectable()

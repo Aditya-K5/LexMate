@@ -11,11 +11,11 @@ import type { TaskPriority, TaskStatus } from '../services/tasks.service';
 import type { PaymentStatus } from '../services/payments.service';
 import type { NotificationType } from '../services/notifications.service';
 
-const DB_DIR = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? ''}lexmate_db/`;
+const DB_DIR = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? ''}kanoondeck_db/`;
 const DB_FILE = `${DB_DIR}store.lxc`;
 const DOCS_DIR = `${DB_DIR}docs/`;
-const WEB_DB_KEY = 'lexmate_db_v2';
-const WEB_MODE_KEY = 'lexmate_app_mode_v2';
+const WEB_DB_KEY = 'kanoondeck_db_v2';
+const WEB_MODE_KEY = 'kanoondeck_app_mode_v2';
 const MODE_FILE = `${DB_DIR}mode.txt`;
 
 const MAX_NOTIFICATIONS = 100;
@@ -515,7 +515,7 @@ class LocalDatabaseManager {
   }
 
   /**
-   * Evicts oldest cached document files if `lexmate_db/docs` exceeds budget,
+   * Evicts oldest cached document files if `kanoondeck_db/docs` exceeds budget,
    * while preserving files referenced by unsynced pending document uploads.
    */
   async enforceDocCacheBudget(): Promise<number> {

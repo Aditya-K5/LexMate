@@ -18,7 +18,7 @@ import { TenantGuard } from './guards/tenant.guard';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET', 'lexmate_default_secret_dev'),
+        secret: configService.get<string>('JWT_SECRET', 'kanoondeck_default_secret_dev'),
         signOptions: {
           expiresIn: '7d',
         },

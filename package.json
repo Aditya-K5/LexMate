@@ -1,5 +1,5 @@
 {
-  "name": "lexmate",
+  "name": "kanoondeck",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.6.0",
@@ -9,11 +9,11 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "dev:api": "pnpm --filter @lexmate/api start:dev",
-    "dev:mobile": "pnpm --filter @lexmate/mobile start",
-    "db:push": "pnpm --filter @lexmate/api run prisma:push",
-    "db:generate": "pnpm --filter @lexmate/api run prisma:generate",
-    "test": "pnpm --filter @lexmate/api test",
+    "dev:api": "pnpm --filter @kanoondeck/api start:dev",
+    "dev:mobile": "pnpm --filter @kanoondeck/mobile start",
+    "db:push": "pnpm --filter @kanoondeck/api run prisma:push",
+    "db:generate": "pnpm --filter @kanoondeck/api run prisma:generate",
+    "test": "pnpm --filter @kanoondeck/api test",
     "clean": "turbo run clean"
   },
   "devDependencies": {

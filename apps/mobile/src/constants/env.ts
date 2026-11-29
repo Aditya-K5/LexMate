@@ -85,6 +85,6 @@ const environment: 'development' | 'staging' | 'production' =
 
 export const ENV = {
   apiUrl: getInitialApiUrl() || 'http://localhost:4000/api/v1',
-  appName: process.env.EXPO_PUBLIC_APP_NAME ?? 'LexMate',
+  appName: process.env.EXPO_PUBLIC_APP_NAME ?? 'KanoonDeck',
   environment,
 };

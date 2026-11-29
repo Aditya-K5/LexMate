@@ -19,7 +19,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { Role } from '@prisma/client';
 
 async function runAuthVerification() {
-  console.log('🚀 Starting LexMate Authentication Verification...');
+  console.log('🚀 Starting KanoonDeck Authentication Verification...');
 
   let app;
   try {
@@ -41,7 +41,7 @@ async function runAuthVerification() {
     const authService = app.get(AuthService);
     const prisma = app.get(PrismaService);
 
-    const testEmail = `advocate.test.${Date.now()}@lexmatetest.com`;
+    const testEmail = `advocate.test.${Date.now()}@kanoondecktest.com`;
     const testPassword = 'SecurePassword2026!';
     const testName = 'Advocate Ananya Deshmukh';
     const testOrgName = 'Deshmukh & Associates Law Firm';

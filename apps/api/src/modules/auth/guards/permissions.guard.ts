@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Permission, ROLE_PERMISSIONS, UserRole } from '@lexmate/types';
+import { Permission, ROLE_PERMISSIONS, UserRole } from '@kanoondeck/types';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 
 @Injectable()

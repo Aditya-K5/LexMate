@@ -1,5 +1,5 @@
 /**
- * Pure, side-effect-free storage optimization codec for LexMate mobile persistence.
+ * Pure, side-effect-free storage optimization codec for KanoonDeck mobile persistence.
  *
  * Optimizes disk & memory usage via:
  * 1. Sparse serialization (strips null/undefined/empty-string properties)

@@ -175,7 +175,7 @@ export const documentsService = {
   },
 
   /**
-   * Copies file binary to compact `lexmate_db/docs` folder without duplicating base64 into JSON,
+   * Copies file binary to compact `kanoondeck_db/docs` folder without duplicating base64 into JSON,
    * indexes metadata in normalized local DB, and queues raw-offset chunked cloud upload.
    */
   upload: async (payload: UploadDocumentPayload): Promise<DocumentItem> => {

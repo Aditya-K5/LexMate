@@ -23,7 +23,7 @@ import { localDb } from '../src/lib/local-storage';
 import { syncEngine, SyncStatus } from '../src/lib/sync-engine';
 import { formatFileSize } from '../src/services/documents.service';
 
-const PREFS_KEY = 'lexmate_user_settings';
+const PREFS_KEY = 'kanoondeck_user_settings';
 
 interface AppPreferences {
   language: string;
@@ -209,7 +209,7 @@ export default function SettingsScreen() {
     try {
       const db = await localDb.load();
       const lines = [
-        `LexMate Practice Backup (${new Date().toLocaleDateString('en-IN')})`,
+        `KanoonDeck Practice Backup (${new Date().toLocaleDateString('en-IN')})`,
         `Practice: ${organization?.name ?? 'Local Mobile Practice'}`,
         `Clients: ${Object.keys(db.clients).length} | Cases: ${Object.keys(db.cases).length} | Hearings: ${Object.keys(db.hearings).length} | Tasks: ${Object.keys(db.tasks).length}`,
         '',
@@ -219,7 +219,7 @@ export default function SettingsScreen() {
           .map((c) => `- ${c.title} [${c.caseNumber}] (${c.court}, ${c.status})`),
       ];
       await Share.share({
-        title: 'LexMate Practice Backup',
+        title: 'KanoonDeck Practice Backup',
         message: lines.join('\n'),
       });
     } catch (err) {
@@ -245,7 +245,7 @@ export default function SettingsScreen() {
     );
   };
 
-  const appName = Constants.expoConfig?.name ?? 'LexMate';
+  const appName = Constants.expoConfig?.name ?? 'KanoonDeck';
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
   const stats = syncStatus.storageStats;
   const totalBytes = (stats?.storedBytes ?? 0) + (stats?.docCacheBytes ?? 0);

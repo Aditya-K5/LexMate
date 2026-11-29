@@ -19,7 +19,7 @@ import { Role } from '@prisma/client';
 
 async function runComprehensiveAuthTests() {
   console.log('⚖️  ==============================================================');
-  console.log('⚖️  LEXMATE PHASE 4: DATABASE & AUTHENTICATION VERIFICATION SUITE');
+  console.log('⚖️  KANOONDECK PHASE 4: DATABASE & AUTHENTICATION VERIFICATION SUITE');
   console.log('⚖️  ==============================================================\n');
 
   const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'] });
@@ -44,9 +44,9 @@ async function runComprehensiveAuthTests() {
 
   // Test identifiers
   const timestamp = Date.now();
-  const org1Email = `partner.org1.${timestamp}@lexmatetest.com`;
+  const org1Email = `partner.org1.${timestamp}@kanoondecktest.com`;
   const org1Password = 'StrongP@ss2026!';
-  const org2Email = `counsel.org2.${timestamp}@lexmatetest.com`;
+  const org2Email = `counsel.org2.${timestamp}@kanoondecktest.com`;
   const org2Password = 'StrongP@ss2026!';
 
   let org1Id: string | null = null;
@@ -222,7 +222,7 @@ async function runComprehensiveAuthTests() {
     org2AdminToken = reg2Data.data.tokens.accessToken;
 
     // Org 1 invites a team member (Associate Lawyer)
-    const org1MemberEmail = `lawyer.org1.${timestamp}@lexmatetest.com`;
+    const org1MemberEmail = `lawyer.org1.${timestamp}@kanoondecktest.com`;
     const org1MemberPassword = 'LawyerPassword2026!';
     const resAddMember = await fetch(`${baseUrl}/users`, {
       method: 'POST',

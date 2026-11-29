@@ -11,7 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Permission } from '@lexmate/types';
+import { Permission } from '@kanoondeck/types';
 import { PaymentsService } from './payments.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { RecordPaymentDto, UpdatePaymentDto } from './dto/update-payment.dto';

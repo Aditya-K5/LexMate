@@ -12,7 +12,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Permission } from '@lexmate/types';
+import { Permission } from '@kanoondeck/types';
 import { CasesService } from './cases.service';
 import { CreateCaseDto } from './dto/create-case.dto';
 import { CreateTimelineEventDto } from './dto/create-timeline-event.dto';
