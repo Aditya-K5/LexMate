@@ -26,11 +26,12 @@ config.resolver.emptyModulePath = path.resolve(
   'node_modules/metro-runtime/src/modules/empty-module.js',
 );
 
-// 4. Keep projectRoot at apps/mobile while anchoring Metro serverRoot to monorepoRoot for Expo Go + export:embed
+// 4. Anchor serverRoot to projectRoot during Gradle export:embed and monorepoRoot for Expo Go
+const isExportEmbed = process.argv.some((arg) => arg.includes('export:embed'));
 config.projectRoot = projectRoot;
 config.server = {
   ...(config.server || {}),
-  unstable_serverRoot: monorepoRoot,
+  unstable_serverRoot: isExportEmbed ? projectRoot : monorepoRoot,
 };
 if ('tls' in config.server) {
   delete config.server.tls;
