@@ -97,8 +97,8 @@ export const AppButton: React.FC<AppButtonProps> = ({
 
 const createStyles = (COLORS: ThemeColors) => ({
   base: {
-    height: 50,
-    borderRadius: RADIUS.md,
+    height: 48,
+    borderRadius: RADIUS.lg,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -108,7 +108,9 @@ const createStyles = (COLORS: ThemeColors) => ({
     backgroundColor: COLORS.primary,
   },
   secondaryContainer: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   outlineContainer: {
     backgroundColor: COLORS.surface,

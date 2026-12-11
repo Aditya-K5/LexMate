@@ -36,10 +36,12 @@ export const ActionSheetModal: React.FC<ActionSheetModalProps> = ({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => {}}>
-          <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-
           <View style={styles.groupCard}>
+            <View style={styles.headerBox}>
+              <Text style={styles.title}>{title}</Text>
+              {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+            </View>
+
             {options.map((opt, index) => (
               <TouchableOpacity
                 key={opt.label}
@@ -87,18 +89,24 @@ const createStyles = (COLORS: ThemeColors) => ({
     maxWidth: 460,
     alignSelf: 'center' as const,
   },
+  headerBox: {
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.surfaceSubtle,
+  },
   title: {
     fontSize: 15,
     fontWeight: '700' as const,
     color: COLORS.textPrimary,
     textAlign: 'center' as const,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   subtitle: {
     fontSize: 12,
     color: COLORS.textSecondary,
     textAlign: 'center' as const,
-    marginBottom: SPACING.sm,
   },
   groupCard: {
     backgroundColor: COLORS.surface,
@@ -131,7 +139,7 @@ const createStyles = (COLORS: ThemeColors) => ({
   },
   cancelButton: {
     marginTop: SPACING.sm,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceSubtle,
     borderRadius: RADIUS.xl,
     borderWidth: 1,
     borderColor: COLORS.border,

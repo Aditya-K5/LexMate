@@ -8,6 +8,7 @@ import { useAuthStore } from '../src/stores/auth.store';
 import { useThemeStore } from '../src/stores/theme.store';
 import { syncEngine } from '../src/lib/sync-engine';
 import { useTheme } from '../src/theme/useTheme';
+import { AppDialogHost, installThemedAlert } from '../src/components/ui/AppDialog';
 import {
   configureNotificationHandler,
   ensureNotificationPermissions,
@@ -15,6 +16,7 @@ import {
 } from '../src/utils/local-notifications';
 
 configureNotificationHandler();
+installThemedAlert();
 
 export default function RootLayout() {
   const { colors, isDark } = useTheme();
@@ -60,6 +62,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.background },
         }}
       />
+      <AppDialogHost />
     </SafeAreaProvider>
   );
 }

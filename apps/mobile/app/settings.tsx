@@ -28,7 +28,6 @@ import { syncEngine, SyncStatus } from '../src/lib/sync-engine';
 import { formatFileSize } from '../src/services/documents.service';
 import {
   ensureNotificationPermissions,
-  sendTestReminderNotification,
   syncDeviceReminders,
 } from '../src/utils/local-notifications';
 
@@ -441,23 +440,6 @@ export default function SettingsScreen() {
                   thumbColor={colors.textInverse}
                 />
               }
-            />
-            <SettingRow
-              label="Send Test Reminder Alert"
-              value="Notify"
-              onPress={() => {
-                void (async () => {
-                  const ok = await sendTestReminderNotification();
-                  if (!ok) {
-                    Alert.alert(
-                      'Notifications Blocked',
-                      'Please enable notifications for KanoonDeck in device settings.',
-                    );
-                  } else {
-                    Alert.alert('Scheduled', 'A test reminder notification will appear in 2 seconds.');
-                  }
-                })();
-              }}
             />
             <SettingRow
               label="Cloud Sync Status"

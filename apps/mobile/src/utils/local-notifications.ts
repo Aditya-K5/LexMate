@@ -246,24 +246,3 @@ export async function syncDeviceReminders(): Promise<number> {
     isSyncingReminders = false;
   }
 }
-
-export async function sendTestReminderNotification(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  const granted = await ensureNotificationPermissions();
-  if (!granted) return false;
-
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: 'KanoonDeck Reminders Active',
-      body: 'You will receive alerts for upcoming court hearings, deadlines, and due payments.',
-      sound: 'default',
-      data: { route: '/notifications' },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds: 2,
-      channelId: Platform.OS === 'android' ? 'hearings' : undefined,
-    },
-  });
-  return true;
-}
