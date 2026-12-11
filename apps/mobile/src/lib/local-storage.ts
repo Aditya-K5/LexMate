@@ -18,6 +18,13 @@ const WEB_DB_KEY = 'kanoondeck_db_v2';
 const WEB_MODE_KEY = 'kanoondeck_app_mode_v2';
 const MODE_FILE = `${DB_DIR}mode.txt`;
 
+const LEGACY_DB_DIR = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? ''}lexmate_db/`;
+const LEGACY_DB_FILE = `${LEGACY_DB_DIR}store.lxc`;
+const LEGACY_DOCS_DIR = `${LEGACY_DB_DIR}docs/`;
+const LEGACY_MODE_FILE = `${LEGACY_DB_DIR}mode.txt`;
+const LEGACY_WEB_DB_KEY = 'lexmate_db_v2';
+const LEGACY_WEB_MODE_KEY = 'lexmate_app_mode_v2';
+
 const MAX_NOTIFICATIONS = 100;
 const MAX_DOC_CACHE_BYTES = 25 * 1024 * 1024; // 25 MB LRU cap for local document cache
 
@@ -259,10 +266,43 @@ class LocalDatabaseManager {
       if (Platform.OS === 'web') {
         if (typeof window !== 'undefined' && window.localStorage) {
           raw = window.localStorage.getItem(WEB_DB_KEY);
+          if (!raw) {
+            const legacyRaw = window.localStorage.getItem(LEGACY_WEB_DB_KEY);
+            if (legacyRaw) {
+              raw = legacyRaw;
+              window.localStorage.setItem(WEB_DB_KEY, legacyRaw);
+              const legacyMode = window.localStorage.getItem(LEGACY_WEB_MODE_KEY);
+              if (legacyMode && !window.localStorage.getItem(WEB_MODE_KEY)) {
+                window.localStorage.setItem(WEB_MODE_KEY, legacyMode);
+              }
+            }
+          }
         }
       } else {
         await this.ensureNativeDir();
-        const info = await FileSystem.getInfoAsync(DB_FILE);
+        let info = await FileSystem.getInfoAsync(DB_FILE);
+        if (!info.exists) {
+          const legacyInfo = await FileSystem.getInfoAsync(LEGACY_DB_FILE);
+          if (legacyInfo.exists) {
+            await FileSystem.copyAsync({ from: LEGACY_DB_FILE, to: DB_FILE }).catch(() => null);
+            const legacyModeInfo = await FileSystem.getInfoAsync(LEGACY_MODE_FILE);
+            if (legacyModeInfo.exists) {
+              await FileSystem.copyAsync({ from: LEGACY_MODE_FILE, to: MODE_FILE }).catch(() => null);
+            }
+            const legacyDocsInfo = await FileSystem.getInfoAsync(LEGACY_DOCS_DIR);
+            if (legacyDocsInfo.exists) {
+              await this.getDocsDir();
+              const files = await FileSystem.readDirectoryAsync(LEGACY_DOCS_DIR).catch(() => []);
+              for (const file of files) {
+                await FileSystem.copyAsync({
+                  from: `${LEGACY_DOCS_DIR}${file}`,
+                  to: `${DOCS_DIR}${file}`,
+                }).catch(() => null);
+              }
+            }
+            info = await FileSystem.getInfoAsync(DB_FILE);
+          }
+        }
         if (info.exists) {
           raw = await FileSystem.readAsStringAsync(DB_FILE, {
             encoding: FileSystem.EncodingType.UTF8,
@@ -710,6 +750,127 @@ class LocalDatabaseManager {
       db.lastSyncedAt = null;
       db.defaultOrgId = 'local_org';
     });
+  }
+
+  async exportBackupPayload(): Promise<{
+    format: 'kanoondeck-backup';
+    version: number;
+    exportedAt: string;
+    data: LocalDatabase;
+  }> {
+    const db = await this.load();
+    return {
+      format: 'kanoondeck-backup',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: db,
+    };
+  }
+
+  async importBackupPayload(
+    rawJson: string,
+    mode: 'merge' | 'replace' = 'merge',
+  ): Promise<{
+    clients: number;
+    cases: number;
+    hearings: number;
+    tasks: number;
+    payments: number;
+    documents: number;
+    notifications: number;
+    timelineEvents: number;
+  }> {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new Error('Selected file is not valid JSON.');
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid backup file structure.');
+    }
+
+    const envelope = parsed as Record<string, unknown>;
+    const candidate =
+      envelope.data && typeof envelope.data === 'object' && !Array.isArray(envelope.data)
+        ? (envelope.data as Partial<LocalDatabase>)
+        : (envelope as Partial<LocalDatabase>);
+
+    const asRecord = <T>(val: unknown): Record<string, T> =>
+      val && typeof val === 'object' && !Array.isArray(val) ? (val as Record<string, T>) : {};
+
+    const incomingClients = asRecord<StoredClient>(candidate.clients);
+    const incomingCases = asRecord<StoredCase>(candidate.cases);
+    const incomingHearings = asRecord<StoredHearing>(candidate.hearings);
+    const incomingTasks = asRecord<StoredTask>(candidate.tasks);
+    const incomingPayments = asRecord<StoredPayment>(candidate.payments);
+    const incomingDocuments = asRecord<StoredDocument>(candidate.documents);
+    const incomingNotifications = asRecord<StoredNotification>(candidate.notifications);
+    const incomingTimelineEvents = asRecord<StoredTimelineEvent>(candidate.timelineEvents);
+    const incomingOutbox = Array.isArray(candidate.outbox) ? candidate.outbox : [];
+    const incomingIdMap = asRecord<string>(candidate.idMap);
+
+    const hasKnownSection =
+      'clients' in candidate ||
+      'cases' in candidate ||
+      'hearings' in candidate ||
+      'tasks' in candidate ||
+      'payments' in candidate;
+
+    if (!hasKnownSection) {
+      throw new Error('This file does not appear to be a KanoonDeck data backup.');
+    }
+
+    const current = await this.load();
+    const nextDb: LocalDatabase =
+      mode === 'replace'
+        ? {
+            ...createEmptyDb(),
+            defaultOrgId: typeof candidate.defaultOrgId === 'string' ? candidate.defaultOrgId : 'local_org',
+            lastSyncedAt: typeof candidate.lastSyncedAt === 'number' ? candidate.lastSyncedAt : null,
+            clients: incomingClients,
+            cases: incomingCases,
+            hearings: incomingHearings,
+            tasks: incomingTasks,
+            payments: incomingPayments,
+            documents: incomingDocuments,
+            notifications: incomingNotifications,
+            timelineEvents: incomingTimelineEvents,
+            outbox: incomingOutbox,
+            idMap: incomingIdMap,
+          }
+        : {
+            ...current,
+            clients: { ...current.clients, ...incomingClients },
+            cases: { ...current.cases, ...incomingCases },
+            hearings: { ...current.hearings, ...incomingHearings },
+            tasks: { ...current.tasks, ...incomingTasks },
+            payments: { ...current.payments, ...incomingPayments },
+            documents: { ...current.documents, ...incomingDocuments },
+            notifications: { ...current.notifications, ...incomingNotifications },
+            timelineEvents: { ...current.timelineEvents, ...incomingTimelineEvents },
+            idMap: { ...current.idMap, ...incomingIdMap },
+            outbox: [
+              ...current.outbox,
+              ...incomingOutbox.filter(
+                (item) => item && !current.outbox.some((existing) => existing.id === item.id),
+              ),
+            ],
+          };
+
+    await this.persist(nextDb);
+
+    return {
+      clients: Object.keys(incomingClients).length,
+      cases: Object.keys(incomingCases).length,
+      hearings: Object.keys(incomingHearings).length,
+      tasks: Object.keys(incomingTasks).length,
+      payments: Object.keys(incomingPayments).length,
+      documents: Object.keys(incomingDocuments).length,
+      notifications: Object.keys(incomingNotifications).length,
+      timelineEvents: Object.keys(incomingTimelineEvents).length,
+    };
   }
 }
 

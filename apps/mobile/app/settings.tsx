@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Platform,
   ScrollView,
   Share,
   Switch,
@@ -8,6 +9,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -227,6 +231,111 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleExtractData = async () => {
+    try {
+      const payload = await localDb.exportBackupPayload();
+      const json = JSON.stringify(payload, null, 2);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const fileName = `kanoondeck-backup-${stamp}.json`;
+
+      if (Platform.OS === 'web') {
+        if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+          const blob = new Blob([json], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = fileName;
+          link.click();
+          URL.revokeObjectURL(url);
+        }
+        return;
+      }
+
+      const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
+      if (!dir) {
+        throw new Error('Local storage directory is unavailable.');
+      }
+      const fileUri = `${dir}${fileName}`;
+      await FileSystem.writeAsStringAsync(fileUri, json, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(fileUri, {
+          mimeType: 'application/json',
+          dialogTitle: 'Extract KanoonDeck Data Backup',
+          UTI: 'public.json',
+        });
+      } else {
+        Alert.alert('Backup Extracted', `Saved backup to:\n${fileUri}`);
+      }
+    } catch (err) {
+      Alert.alert('Extract Failed', err instanceof Error ? err.message : 'Unable to extract data');
+    }
+  };
+
+  const applyImportedJson = async (rawJson: string, mode: 'merge' | 'replace') => {
+    try {
+      const counts = await localDb.importBackupPayload(rawJson, mode);
+      await syncEngine.refreshStatus();
+      Alert.alert(
+        'Data Imported',
+        `Successfully restored (${mode === 'merge' ? 'merged' : 'replaced'}):\n` +
+          `• ${counts.clients} clients\n` +
+          `• ${counts.cases} cases\n` +
+          `• ${counts.hearings} hearings\n` +
+          `• ${counts.tasks} tasks\n` +
+          `• ${counts.payments} payments\n` +
+          `• ${counts.documents} documents`,
+      );
+    } catch (err) {
+      Alert.alert('Import Failed', err instanceof Error ? err.message : 'Unable to import backup');
+    }
+  };
+
+  const handleImportData = async () => {
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/plain', '*/*'],
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled || !picked.assets?.[0]) {
+        return;
+      }
+
+      const asset = picked.assets[0];
+      let rawJson = '';
+      if (Platform.OS === 'web') {
+        const res = await fetch(asset.uri);
+        rawJson = await res.text();
+      } else {
+        rawJson = await FileSystem.readAsStringAsync(asset.uri, {
+          encoding: FileSystem.EncodingType.UTF8,
+        });
+      }
+
+      Alert.alert(
+        'Import Backup Data',
+        `How would you like to import "${asset.name}"?`,
+        [
+          {
+            text: 'Merge (Keep Existing)',
+            onPress: () => void applyImportedJson(rawJson, 'merge'),
+          },
+          {
+            text: 'Replace All Local Data',
+            style: 'destructive',
+            onPress: () => void applyImportedJson(rawJson, 'replace'),
+          },
+          { text: 'Cancel', style: 'cancel' },
+        ],
+      );
+    } catch (err) {
+      Alert.alert('Import Failed', err instanceof Error ? err.message : 'Unable to read backup file');
+    }
+  };
+
   const handleLogout = () => {
     Alert.alert(
       'Log Out',
@@ -327,6 +436,16 @@ export default function SettingsScreen() {
               label="Local Storage Footprint"
               value={stats ? `${formatFileSize(totalBytes)} (-${stats.savedPercent}%)` : 'Optimize'}
               onPress={() => void handleOptimizeStorage()}
+            />
+            <SettingRow
+              label="Extract Data (Full Backup)"
+              value="JSON File"
+              onPress={() => void handleExtractData()}
+            />
+            <SettingRow
+              label="Import Data (Restore Backup)"
+              value="Select File"
+              onPress={() => void handleImportData()}
             />
             <SettingRow
               label="Export Practice Summary"
