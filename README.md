@@ -9,6 +9,17 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Expo-SDK_52-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo SDK 52" />
+  <img src="https://img.shields.io/badge/React_Native-0.76-61DAFB?style=for-the-badge&logo=react&logoColor=000000" alt="React Native 0.76" />
+  <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
+  <img src="https://img.shields.io/badge/NestJS-11-E0234E?style=for-the-badge&logo=nestjs&logoColor=white" alt="NestJS 11" />
+  <img src="https://img.shields.io/badge/Prisma-6-2D3748?style=for-the-badge&logo=prisma&logoColor=white" alt="Prisma 6" />
+  <img src="https://img.shields.io/badge/PostgreSQL-Database-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=000000" alt="Android APK" />
+</p>
+
+<p align="center">
+  <a href="#download--install">Download &amp; Install</a> •
   <a href="#features">Features</a> •
   <a href="#monorepo-architecture">Architecture</a> •
   <a href="#tech-stack">Tech Stack</a> •
@@ -16,6 +27,44 @@
   <a href="#testing--verification">Testing</a> •
   <a href="#building-the-android-apk">Android Build</a>
 </p>
+
+---
+
+## Download & Install
+
+### Option 1: Install Android App Directly (APK)
+
+> **Package ID:** `com.kanoondeck.app` • **Current Version:** `1.1.0` (`versionCode 2`)
+
+1. **Download the APK**: Grab `app-release.apk` from the repository's **Releases** page (or locate your built APK at `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`).
+2. **Transfer & Open on Android**: Open the downloaded `.apk` file on your Android device via your browser or **Files** app.
+3. **Allow Unknown Apps (first time only)**: If prompted by Android, tap **Settings → Allow from this source**, then tap **Install**.
+4. **Launch**: Open **KanoonDeck** and either sign in or tap **Continue to App (Offline Mode)** to start managing cases immediately without a server.
+
+#### Upgrading from a Previous Beta Version (Zero Data Loss)
+- Installing the newer `v1.1.0` APK signed with the same keystore updates **in place** while keeping all local cases, clients, hearings, tasks, payments, and documents intact (including automatic `lexmate_db` → `kanoondeck_db` migration).
+- If you are migrating from an APK built with a different signature or package name, go to **Settings → Extract Data (Full Backup)** in the old app to save a `.json` backup, install the new version, and restore via **Settings → Import Data (Restore Backup)**.
+
+#### Install via ADB (Developer / Emulator)
+
+```bash
+adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+### Option 2: Run from Source with Expo Go
+
+1. Install **Expo Go** on your Android or iOS device from the Play Store / App Store.
+2. Clone the repository and install dependencies:
+   ```bash
+   git clone <your-repo-url>
+   cd LexMate
+   pnpm install
+   ```
+3. Start the mobile dev server:
+   ```bash
+   pnpm dev:mobile
+   ```
+4. Scan the terminal QR code with **Expo Go** (Android) or the Camera app (iOS), or press `a` to launch on a connected Android emulator.
 
 ---
 
@@ -59,6 +108,21 @@
 ---
 
 ## Tech Stack
+
+<p>
+  <img src="https://img.shields.io/badge/Expo-000020?style=flat-square&logo=expo&logoColor=white" alt="Expo" />
+  <img src="https://img.shields.io/badge/React_Native-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React Native" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Zustand-433E38?style=flat-square&logo=react&logoColor=white" alt="Zustand" />
+  <img src="https://img.shields.io/badge/NestJS-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS" />
+  <img src="https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white" alt="Express" />
+  <img src="https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white" alt="Prisma" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/pnpm-F69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm" />
+  <img src="https://img.shields.io/badge/Turborepo-EF4444?style=flat-square&logo=turborepo&logoColor=white" alt="Turborepo" />
+  <img src="https://img.shields.io/badge/ESLint-4B32C3?style=flat-square&logo=eslint&logoColor=white" alt="ESLint" />
+  <img src="https://img.shields.io/badge/Prettier-F7B93E?style=flat-square&logo=prettier&logoColor=000000" alt="Prettier" />
+</p>
 
 | Layer | Technology |
 | --- | --- |
