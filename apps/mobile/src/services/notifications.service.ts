@@ -7,6 +7,7 @@ import { syncEngine } from '../lib/sync-engine';
 import { apiClient, PageMeta, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
 import { formatDateDDMMYYYY } from '../utils/date';
+import { syncDeviceReminders } from '../utils/local-notifications';
 
 export type NotificationType =
   | 'HEARING_REMINDER'
@@ -94,7 +95,9 @@ export const notificationsService = {
     const { isAuthenticated } = useAuthStore.getState();
     if (isAuthenticated) {
       try {
-        return await apiClient.post<{ createdCount: number }>('/notifications/sync');
+        const res = await apiClient.post<{ createdCount: number }>('/notifications/sync');
+        void syncDeviceReminders();
+        return res;
       } catch {
         // Fall back to local alert generation
       }
@@ -102,14 +105,18 @@ export const notificationsService = {
 
     let createdCount = 0;
     const now = Date.now();
-    const soon = now + 48 * 60 * 60 * 1000;
+    const inSevenDays = now + 7 * 24 * 60 * 60 * 1000;
+    const inThreeDays = now + 3 * 24 * 60 * 60 * 1000;
 
     await localDb.update((db) => {
+      const hearingDaysByCase = new Set<string>();
+
       Object.values(db.hearings).forEach((h) => {
         if (h.status !== 'SCHEDULED') return;
+        hearingDaysByCase.add(`${h.caseId}:${h.date.slice(0, 10)}`);
         const ts = new Date(h.date).getTime();
         const alertId = `loc_notif_h_${h.id}`;
-        if (ts >= now - 3600_000 && ts <= soon && !db.notifications[alertId]) {
+        if (ts >= now - 3600_000 && ts <= inSevenDays && !db.notifications[alertId]) {
           db.notifications[alertId] = {
             id: alertId,
             type: 'HEARING_REMINDER',
@@ -125,15 +132,41 @@ export const notificationsService = {
         }
       });
 
+      Object.values(db.cases).forEach((c) => {
+        if (!c.nextHearingDate || (c.status !== 'ACTIVE' && c.status !== 'PENDING' && c.status !== 'APPEALED')) {
+          return;
+        }
+        const dayKey = `${c.id}:${c.nextHearingDate.slice(0, 10)}`;
+        if (hearingDaysByCase.has(dayKey)) return;
+
+        const ts = new Date(c.nextHearingDate).getTime();
+        const alertId = `loc_notif_c_${c.id}_${c.nextHearingDate.slice(0, 10)}`;
+        if (ts >= now - 3600_000 && ts <= inSevenDays && !db.notifications[alertId]) {
+          db.notifications[alertId] = {
+            id: alertId,
+            type: 'HEARING_REMINDER',
+            title: `Next Hearing: ${c.title}`,
+            body: `${c.caseNumber} · ${c.court} · ${formatDateDDMMYYYY(c.nextHearingDate)}`,
+            entityType: 'Case',
+            entityId: c.id,
+            isRead: false,
+            scheduledFor: c.nextHearingDate,
+            createdAt: new Date().toISOString(),
+          };
+          createdCount += 1;
+        }
+      });
+
       Object.values(db.tasks).forEach((t) => {
         if (t.status === 'COMPLETED' || t.status === 'CANCELLED' || !t.dueDate) return;
         const ts = new Date(t.dueDate).getTime();
         const alertId = `loc_notif_t_${t.id}`;
-        if (ts <= soon && !db.notifications[alertId]) {
+        if (ts <= inThreeDays && !db.notifications[alertId]) {
+          const isOverdue = ts < now;
           db.notifications[alertId] = {
             id: alertId,
             type: 'TASK_DUE',
-            title: `Task Due: ${t.title}`,
+            title: isOverdue ? `Overdue Task: ${t.title}` : `Task Due Soon: ${t.title}`,
             body: `Priority: ${t.priority} · Due ${formatDateDDMMYYYY(t.dueDate)}`,
             entityType: 'Task',
             entityId: t.id,
@@ -144,8 +177,35 @@ export const notificationsService = {
           createdCount += 1;
         }
       });
+
+      Object.values(db.payments).forEach((p) => {
+        if (p.status === 'PAID' || p.status === 'REFUNDED' || !p.dueDate) return;
+        const remaining = Math.max(p.amount - p.paidAmount, 0);
+        if (remaining <= 0) return;
+
+        const ts = new Date(p.dueDate).getTime();
+        const alertId = `loc_notif_p_${p.id}`;
+        if (ts <= inThreeDays && !db.notifications[alertId]) {
+          const isOverdue = ts < now;
+          db.notifications[alertId] = {
+            id: alertId,
+            type: 'PAYMENT_DUE',
+            title: isOverdue
+              ? `Overdue Payment: ${p.invoiceNumber || 'Invoice'}`
+              : `Payment Due: ${p.invoiceNumber || 'Invoice'}`,
+            body: `Remaining ${p.currency} ${remaining.toLocaleString('en-IN')} · Due ${formatDateDDMMYYYY(p.dueDate)}`,
+            entityType: 'Payment',
+            entityId: p.id,
+            isRead: false,
+            scheduledFor: p.dueDate,
+            createdAt: new Date().toISOString(),
+          };
+          createdCount += 1;
+        }
+      });
     });
 
+    void syncDeviceReminders();
     return { createdCount };
   },
 

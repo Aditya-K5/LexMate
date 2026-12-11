@@ -7,7 +7,7 @@ interface FileBadgeProps {
   type: string;
 }
 
-export const FileBadge: React.FC<FileBadgeProps> = ({ type }) => {
+export const FileBadge: React.FC<FileBadgeProps> = React.memo(({ type }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const norm = type.toUpperCase();
@@ -38,7 +38,7 @@ export const FileBadge: React.FC<FileBadgeProps> = ({ type }) => {
       <Text style={[styles.text, { color }]}>{label}</Text>
     </View>
   );
-};
+});
 
 interface DocumentCardProps {
   title: string;
@@ -48,7 +48,7 @@ interface DocumentCardProps {
   onOptionsPress?: () => void;
 }
 
-export const DocumentCard: React.FC<DocumentCardProps> = ({
+export const DocumentCard: React.FC<DocumentCardProps> = React.memo(({
   title,
   subtitle,
   type,
@@ -82,7 +82,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
       </TouchableOpacity>
     </TouchableOpacity>
   );
-};
+});
 
 const createStyles = (COLORS: ThemeColors) => ({
   badge: {

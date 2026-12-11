@@ -66,7 +66,7 @@ const createStyles = (COLORS: ThemeColors) => ({
     borderColor: COLORS.border,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    marginHorizontal: 3,
+    marginHorizontal: 2,
   },
   selectedDayCard: {
     backgroundColor: COLORS.primary,

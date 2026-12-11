@@ -26,11 +26,11 @@ config.resolver.emptyModulePath = path.resolve(
   'node_modules/metro-runtime/src/modules/empty-module.js',
 );
 
-// 4. Keep Metro serverRoot anchored to apps/mobile so export:embed entry paths resolve cleanly
+// 4. Keep projectRoot at apps/mobile while anchoring Metro serverRoot to monorepoRoot for Expo Go + export:embed
 config.projectRoot = projectRoot;
 config.server = {
   ...(config.server || {}),
-  unstable_serverRoot: projectRoot,
+  unstable_serverRoot: monorepoRoot,
 };
 if ('tls' in config.server) {
   delete config.server.tls;

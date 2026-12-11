@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -66,6 +66,7 @@ export default function PaymentsScreen() {
   const [newPasswordInput, setNewPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [modalError, setModalError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
@@ -74,7 +75,7 @@ export default function PaymentsScreen() {
 
   const loadPayments = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (mode === 'initial') setIsLoading(true);
+      if (mode === 'initial' && !hasLoadedRef.current) setIsLoading(true);
       setError(null);
 
       try {
@@ -87,6 +88,7 @@ export default function PaymentsScreen() {
         });
         setPayments(res.data ?? []);
         if (res.summary) setSummary(res.summary);
+        hasLoadedRef.current = true;
       } catch (err) {
         setPayments([]);
         setError(err instanceof Error ? err.message : 'Unable to load payments');
@@ -383,12 +385,14 @@ export default function PaymentsScreen() {
                   if (unlockError) setUnlockError(null);
                 }}
                 placeholder="Enter billing password"
-                secureTextEntry
+                isPassword
                 autoCapitalize="none"
                 error={unlockError ?? undefined}
                 onSubmitEditing={() => void handleUnlock()}
               />
-              <AppButton title="Unlock" onPress={() => void handleUnlock()} />
+              <View style={{ width: '100%' }}>
+                <AppButton title="Unlock" onPress={() => void handleUnlock()} />
+              </View>
             </View>
           </View>
         ) : (
@@ -462,7 +466,7 @@ export default function PaymentsScreen() {
                   value={currentPasswordInput}
                   onChangeText={setCurrentPasswordInput}
                   placeholder="Enter current password"
-                  secureTextEntry
+                  isPassword
                   autoCapitalize="none"
                 />
               )}
@@ -471,7 +475,7 @@ export default function PaymentsScreen() {
                 value={newPasswordInput}
                 onChangeText={setNewPasswordInput}
                 placeholder="Minimum 4 characters"
-                secureTextEntry
+                isPassword
                 autoCapitalize="none"
               />
               <AppTextInput
@@ -479,7 +483,7 @@ export default function PaymentsScreen() {
                 value={confirmPasswordInput}
                 onChangeText={setConfirmPasswordInput}
                 placeholder="Re-enter new password"
-                secureTextEntry
+                isPassword
                 autoCapitalize="none"
                 error={modalError ?? undefined}
               />

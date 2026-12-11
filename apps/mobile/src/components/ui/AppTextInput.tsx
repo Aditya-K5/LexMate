@@ -43,13 +43,19 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
       >
         {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
         <TextInput
-          style={[styles.input, multiline && styles.multilineInput, style]}
           placeholderTextColor={colors.textMuted}
-          secureTextEntry={isPassword && !showPassword}
           multiline={multiline}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
+          onFocus={(e) => {
+            setIsFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setIsFocused(false);
+            props.onBlur?.(e);
+          }}
           {...props}
+          secureTextEntry={isPassword ? !showPassword : props.secureTextEntry}
+          style={[styles.input, multiline && styles.multilineInput, style]}
         />
         {isPassword && (
           <TouchableOpacity
@@ -72,6 +78,7 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
 
 const createStyles = (COLORS: ThemeColors) => ({
   container: {
+    width: '100%' as const,
     marginBottom: SPACING.md,
   },
   label: {
@@ -113,6 +120,8 @@ const createStyles = (COLORS: ThemeColors) => ({
     fontSize: 14,
     color: COLORS.textPrimary,
     height: '100%' as const,
+    paddingVertical: 0,
+    textAlignVertical: 'center' as const,
   },
   multilineInput: {
     height: undefined,

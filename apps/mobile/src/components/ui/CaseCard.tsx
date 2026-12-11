@@ -13,7 +13,7 @@ interface CaseCardProps {
   onPress: () => void;
 }
 
-export const CaseCard: React.FC<CaseCardProps> = ({
+export const CaseCard: React.FC<CaseCardProps> = React.memo(({
   title,
   subtitle,
   status,
@@ -47,7 +47,7 @@ export const CaseCard: React.FC<CaseCardProps> = ({
       )}
     </TouchableOpacity>
   );
-};
+});
 
 const createStyles = (COLORS: ThemeColors) => ({
   card: {

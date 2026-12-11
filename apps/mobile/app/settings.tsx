@@ -26,6 +26,11 @@ import { SecureStorage } from '../src/lib/secure-store';
 import { localDb } from '../src/lib/local-storage';
 import { syncEngine, SyncStatus } from '../src/lib/sync-engine';
 import { formatFileSize } from '../src/services/documents.service';
+import {
+  ensureNotificationPermissions,
+  sendTestReminderNotification,
+  syncDeviceReminders,
+} from '../src/utils/local-notifications';
 
 const PREFS_KEY = 'kanoondeck_user_settings';
 
@@ -67,7 +72,11 @@ const SettingRow: React.FC<SettingRowProps> = ({
     <View style={[styles.row, !isLast && styles.rowBorder, disabled && styles.rowDisabled]}>
       <Text style={[styles.rowLabel, disabled && styles.mutedLabel]}>{label}</Text>
       <View style={styles.rowRight}>
-        {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+        {value ? (
+          <Text style={styles.rowValue} numberOfLines={1}>
+            {value}
+          </Text>
+        ) : null}
         {rightElement}
         {onPress ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} /> : null}
       </View>
@@ -355,7 +364,7 @@ export default function SettingsScreen() {
   };
 
   const appName = Constants.expoConfig?.name ?? 'KanoonDeck';
-  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const appVersion = Constants.expoConfig?.version ?? '1.1.0';
   const stats = syncStatus.storageStats;
   const totalBytes = (stats?.storedBytes ?? 0) + (stats?.docCacheBytes ?? 0);
 
@@ -409,15 +418,46 @@ export default function SettingsScreen() {
               }
             />
             <SettingRow
-              label="Hearing Reminders"
+              label="Hearing & Deadline Reminders"
               rightElement={
                 <Switch
                   value={prefs.hearingReminders}
-                  onValueChange={(val) => void updatePrefs({ hearingReminders: val })}
+                  onValueChange={(val) => {
+                    void (async () => {
+                      if (val) {
+                        const granted = await ensureNotificationPermissions();
+                        if (!granted) {
+                          Alert.alert(
+                            'Permission Required',
+                            'Allow notification permissions in device settings to receive hearing and deadline alerts.',
+                          );
+                        }
+                      }
+                      await updatePrefs({ hearingReminders: val });
+                      await syncDeviceReminders();
+                    })();
+                  }}
                   trackColor={{ false: colors.border, true: isDark ? colors.blue : colors.primary }}
                   thumbColor={colors.textInverse}
                 />
               }
+            />
+            <SettingRow
+              label="Send Test Reminder Alert"
+              value="Notify"
+              onPress={() => {
+                void (async () => {
+                  const ok = await sendTestReminderNotification();
+                  if (!ok) {
+                    Alert.alert(
+                      'Notifications Blocked',
+                      'Please enable notifications for KanoonDeck in device settings.',
+                    );
+                  } else {
+                    Alert.alert('Scheduled', 'A test reminder notification will appear in 2 seconds.');
+                  }
+                })();
+              }}
             />
             <SettingRow
               label="Cloud Sync Status"
@@ -551,6 +591,8 @@ const createStyles = (COLORS: ThemeColors) => ({
     fontSize: 15,
     fontWeight: '500' as const,
     color: COLORS.textPrimary,
+    flexShrink: 1,
+    marginRight: SPACING.sm,
   },
   mutedLabel: {
     color: COLORS.textSecondary,
@@ -559,10 +601,13 @@ const createStyles = (COLORS: ThemeColors) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 6,
+    flexShrink: 1,
+    maxWidth: '52%' as const,
   },
   rowValue: {
     fontSize: 14,
     color: COLORS.textSecondary,
+    flexShrink: 1,
   },
   logoutButton: {
     flexDirection: 'row' as const,

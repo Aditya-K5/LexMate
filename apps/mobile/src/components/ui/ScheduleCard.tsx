@@ -12,7 +12,7 @@ interface ScheduleCardProps {
   onPress?: () => void;
 }
 
-export const ScheduleCard: React.FC<ScheduleCardProps> = ({
+export const ScheduleCard: React.FC<ScheduleCardProps> = React.memo(({
   title,
   subtitle,
   badgeLabel,
@@ -42,7 +42,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
       <StatusBadge label={badgeLabel} variant={badgeVariant} />
     </TouchableOpacity>
   );
-};
+});
 
 const createStyles = (COLORS: ThemeColors) => ({
   card: {

@@ -9,7 +9,7 @@ interface StatCardProps {
   onPress?: () => void;
 }
 
-export const StatCard: React.FC<StatCardProps> = ({
+export const StatCard: React.FC<StatCardProps> = React.memo(({
   value,
   label,
   color,
@@ -29,7 +29,7 @@ export const StatCard: React.FC<StatCardProps> = ({
       <Text style={styles.label}>{label}</Text>
     </TouchableOpacity>
   );
-};
+});
 
 const createStyles = (COLORS: ThemeColors) => ({
   card: {

@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NextFunction, Request, Response } from 'express';
+import { gzip } from 'node:zlib';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
@@ -72,6 +73,39 @@ export async function bootstrap() {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
     next();
+  });
+
+  // Gzip compression for large JSON payloads over mobile connections
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const acceptEncoding = String(req.headers['accept-encoding'] ?? '');
+    if (!acceptEncoding.includes('gzip')) {
+      return next();
+    }
+
+    const originalJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      if (res.headersSent) {
+        return originalJson(body);
+      }
+      const raw = JSON.stringify(body);
+      if (raw.length < 1024) {
+        return originalJson(body);
+      }
+      gzip(Buffer.from(raw, 'utf8'), (err, compressed) => {
+        if (err || res.headersSent) {
+          originalJson(body);
+          return;
+        }
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Length', String(compressed.length));
+        res.send(compressed);
+      });
+      return res;
+    }) as Response['json'];
+
+    return next();
   });
 
   // Rate limiting on auth endpoints

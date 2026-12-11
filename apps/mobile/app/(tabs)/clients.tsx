@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  FlatList,
+  Platform,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
@@ -30,6 +31,7 @@ export default function ClientsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
@@ -38,7 +40,7 @@ export default function ClientsScreen() {
 
   const loadClients = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (mode === 'initial') {
+      if (mode === 'initial' && !hasLoadedRef.current) {
         setIsLoading(true);
       }
       setError(null);
@@ -49,6 +51,7 @@ export default function ClientsScreen() {
           limit: 50,
         });
         setClients(res.data ?? []);
+        hasLoadedRef.current = true;
       } catch (err) {
         setClients([]);
         setError(err instanceof Error ? err.message : 'Unable to load clients');
@@ -71,7 +74,7 @@ export default function ClientsScreen() {
     void loadClients('refresh');
   };
 
-  const renderContent = () => {
+  const renderEmptyOrState = () => {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
@@ -97,37 +100,36 @@ export default function ClientsScreen() {
       );
     }
 
-    if (clients.length === 0) {
-      const hasSearch = debouncedSearch.length > 0;
-      return (
-        <View style={styles.stateContainer}>
-          <Ionicons
-            name={hasSearch ? 'search-outline' : 'people-outline'}
-            size={40}
-            color={colors.textMuted}
+    const hasSearch = debouncedSearch.length > 0;
+    return (
+      <View style={styles.stateContainer}>
+        <Ionicons
+          name={hasSearch ? 'search-outline' : 'people-outline'}
+          size={40}
+          color={colors.textMuted}
+        />
+        <Text style={styles.stateTitle}>
+          {hasSearch ? 'No clients found' : 'No clients yet'}
+        </Text>
+        <Text style={styles.stateText}>
+          {hasSearch
+            ? 'Try searching by a different name, phone, or email.'
+            : 'Add your first client to manage cases and billing.'}
+        </Text>
+        {!hasSearch && (
+          <AppButton
+            title="Add Client"
+            onPress={() => router.push('/clients/new')}
+            style={styles.actionBtn}
           />
-          <Text style={styles.stateTitle}>
-            {hasSearch ? 'No clients found' : 'No clients yet'}
-          </Text>
-          <Text style={styles.stateText}>
-            {hasSearch
-              ? 'Try searching by a different name, phone, or email.'
-              : 'Add your first client to manage cases and billing.'}
-          </Text>
-          {!hasSearch && (
-            <AppButton
-              title="Add Client"
-              onPress={() => router.push('/clients/new')}
-              style={styles.actionBtn}
-            />
-          )}
-        </View>
-      );
-    }
+        )}
+      </View>
+    );
+  };
 
-    return clients.map((client) => (
+  const renderClientItem = useCallback(
+    ({ item: client }: { item: ClientListItem }) => (
       <TouchableOpacity
-        key={client.id}
         style={styles.clientCard}
         onPress={() => router.push(`/clients/${client.id}`)}
         activeOpacity={0.7}
@@ -152,11 +154,12 @@ export default function ClientsScreen() {
           <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </View>
       </TouchableOpacity>
-    ));
-  };
+    ),
+    [colors.textMuted, router, styles],
+  );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.container}>
         <View style={styles.header}>
           <Text style={styles.title}>Clients</Text>
@@ -176,9 +179,17 @@ export default function ClientsScreen() {
           onClear={() => setSearchQuery('')}
         />
 
-        <ScrollView
+        <FlatList
+          data={isLoading || error ? [] : clients}
+          keyExtractor={(item) => item.id}
+          renderItem={renderClientItem}
+          ListEmptyComponent={renderEmptyOrState}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
+          initialNumToRender={12}
+          maxToRenderPerBatch={12}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
@@ -186,9 +197,7 @@ export default function ClientsScreen() {
               tintColor={colors.primary}
             />
           }
-        >
-          {renderContent()}
-        </ScrollView>
+        />
       </View>
     </SafeAreaView>
   );

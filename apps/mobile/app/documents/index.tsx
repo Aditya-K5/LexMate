@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -46,6 +46,7 @@ export default function DocumentsScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
@@ -54,7 +55,7 @@ export default function DocumentsScreen() {
 
   const loadDocuments = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (mode === 'initial') setIsLoading(true);
+      if (mode === 'initial' && !hasLoadedRef.current) setIsLoading(true);
       setError(null);
 
       try {
@@ -66,6 +67,7 @@ export default function DocumentsScreen() {
           limit: 50,
         });
         setDocs(res.data ?? []);
+        hasLoadedRef.current = true;
       } catch (err) {
         setDocs([]);
         setError(err instanceof Error ? err.message : 'Unable to load documents');

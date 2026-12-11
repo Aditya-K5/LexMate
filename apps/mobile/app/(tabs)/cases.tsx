@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  FlatList,
+  Platform,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
@@ -37,6 +38,7 @@ export default function MyCasesScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
@@ -45,7 +47,7 @@ export default function MyCasesScreen() {
 
   const loadCases = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (mode === 'initial') {
+      if (mode === 'initial' && !hasLoadedRef.current) {
         setIsLoading(true);
       }
       setError(null);
@@ -60,6 +62,7 @@ export default function MyCasesScreen() {
           sortOrder: 'desc',
         });
         setCases(response.data ?? []);
+        hasLoadedRef.current = true;
       } catch (err) {
         setCases([]);
         setError(err instanceof Error ? err.message : 'Unable to load cases');
@@ -90,7 +93,7 @@ export default function MyCasesScreen() {
     }
   };
 
-  const renderContent = () => {
+  const renderEmptyOrState = () => {
     if (isLoading) {
       return (
         <View style={styles.stateContainer}>
@@ -116,36 +119,35 @@ export default function MyCasesScreen() {
       );
     }
 
-    if (cases.length === 0) {
-      return (
-        <View style={styles.stateContainer}>
-          <Ionicons
-            name={hasActiveQuery ? 'search-outline' : 'folder-open-outline'}
-            size={40}
-            color={colors.textMuted}
+    return (
+      <View style={styles.stateContainer}>
+        <Ionicons
+          name={hasActiveQuery ? 'search-outline' : 'folder-open-outline'}
+          size={40}
+          color={colors.textMuted}
+        />
+        <Text style={styles.stateTitle}>
+          {hasActiveQuery ? 'No cases found' : 'No cases yet'}
+        </Text>
+        <Text style={styles.stateText}>
+          {hasActiveQuery
+            ? 'Try a different search term or filter.'
+            : 'Create your first case to get started.'}
+        </Text>
+        {!hasActiveQuery && (
+          <AppButton
+            title="New Case"
+            onPress={() => router.push('/cases/new')}
+            style={styles.retryButton}
           />
-          <Text style={styles.stateTitle}>
-            {hasActiveQuery ? 'No cases found' : 'No cases yet'}
-          </Text>
-          <Text style={styles.stateText}>
-            {hasActiveQuery
-              ? 'Try a different search term or filter.'
-              : 'Create your first case to get started.'}
-          </Text>
-          {!hasActiveQuery && (
-            <AppButton
-              title="New Case"
-              onPress={() => router.push('/cases/new')}
-              style={styles.retryButton}
-            />
-          )}
-        </View>
-      );
-    }
+        )}
+      </View>
+    );
+  };
 
-    return cases.map((item) => (
+  const renderCaseItem = useCallback(
+    ({ item }: { item: CaseListItem }) => (
       <CaseCard
-        key={item.id}
         title={item.title}
         subtitle={`${item.caseNumber} · ${item.court}`}
         status={caseStatusLabel(item.status)}
@@ -153,11 +155,12 @@ export default function MyCasesScreen() {
         nextHearingDate={item.nextHearingDate ? formatCaseDate(item.nextHearingDate) : undefined}
         onPress={() => router.push(`/cases/${item.id}`)}
       />
-    ));
-  };
+    ),
+    [router],
+  );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.container}>
         {/* Top Header */}
         <View style={styles.header}>
@@ -187,9 +190,17 @@ export default function MyCasesScreen() {
         />
 
         {/* Cases List */}
-        <ScrollView
+        <FlatList
+          data={isLoading || error ? [] : cases}
+          keyExtractor={(item) => item.id}
+          renderItem={renderCaseItem}
+          ListEmptyComponent={renderEmptyOrState}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
@@ -197,9 +208,7 @@ export default function MyCasesScreen() {
               tintColor={colors.primary}
             />
           }
-        >
-          {renderContent()}
-        </ScrollView>
+        />
       </View>
     </SafeAreaView>
   );

@@ -137,21 +137,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const localAvatar = await cacheAvatarLocally(response.user.avatarUrl);
     const hydratedUser: SafeUser = { ...response.user, avatarUrl: localAvatar };
 
-    await SecureStorage.setItem(TOKEN_KEY, response.tokens.accessToken);
-    if (response.tokens.refreshToken) {
-      await SecureStorage.setItem(REFRESH_TOKEN_KEY, response.tokens.refreshToken);
-    }
-    await SecureStorage.setItem(
-      PROFILE_CACHE_KEY,
-      JSON.stringify({
-        user: sanitizeUserForSecureStore(hydratedUser),
-        organization: response.organization,
+    await Promise.all([
+      SecureStorage.setItem(TOKEN_KEY, response.tokens.accessToken),
+      response.tokens.refreshToken
+        ? SecureStorage.setItem(REFRESH_TOKEN_KEY, response.tokens.refreshToken)
+        : Promise.resolve(),
+      SecureStorage.setItem(
+        PROFILE_CACHE_KEY,
+        JSON.stringify({
+          user: sanitizeUserForSecureStore(hydratedUser),
+          organization: response.organization,
+        }),
+      ),
+      localDb.setAppMode('AUTHENTICATED'),
+      localDb.update((db) => {
+        db.defaultOrgId = response.organization.id;
       }),
-    );
-    await localDb.setAppMode('AUTHENTICATED');
-    await localDb.update((db) => {
-      db.defaultOrgId = response.organization.id;
-    });
+    ]);
 
     set({
       user: hydratedUser,
@@ -279,11 +281,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
-    await SecureStorage.deleteItem(TOKEN_KEY);
-    await SecureStorage.deleteItem(REFRESH_TOKEN_KEY);
-    await SecureStorage.deleteItem(PROFILE_CACHE_KEY);
-    await localDb.setAppMode(null);
-    await localDb.clearSyncedRemoteCache();
+    await Promise.all([
+      SecureStorage.deleteItem(TOKEN_KEY),
+      SecureStorage.deleteItem(REFRESH_TOKEN_KEY),
+      SecureStorage.deleteItem(PROFILE_CACHE_KEY),
+      localDb.setAppMode(null),
+      localDb.clearSyncedRemoteCache(),
+    ]);
     set({
       user: null,
       organization: null,
@@ -343,9 +347,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           void syncEngine.syncNow();
         } catch (err) {
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-            await SecureStorage.deleteItem(TOKEN_KEY);
-            await SecureStorage.deleteItem(REFRESH_TOKEN_KEY);
-            await SecureStorage.deleteItem(PROFILE_CACHE_KEY);
+            await Promise.all([
+              SecureStorage.deleteItem(TOKEN_KEY),
+              SecureStorage.deleteItem(REFRESH_TOKEN_KEY),
+              SecureStorage.deleteItem(PROFILE_CACHE_KEY),
+            ]);
             set({
               user: null,
               organization: null,

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -39,6 +39,7 @@ export default function TasksScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
@@ -47,7 +48,7 @@ export default function TasksScreen() {
 
   const loadTasks = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (mode === 'initial') setIsLoading(true);
+      if (mode === 'initial' && !hasLoadedRef.current) setIsLoading(true);
       setError(null);
 
       try {
@@ -59,6 +60,7 @@ export default function TasksScreen() {
           limit: 50,
         });
         setTasks(res.data ?? []);
+        hasLoadedRef.current = true;
       } catch (err) {
         setTasks([]);
         setError(err instanceof Error ? err.message : 'Unable to load tasks');

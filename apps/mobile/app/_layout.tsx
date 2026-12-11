@@ -1,30 +1,55 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
-import { Stack } from 'expo-router';
+import { AppState, Platform } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as Notifications from 'expo-notifications';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAuthStore } from '../src/stores/auth.store';
 import { useThemeStore } from '../src/stores/theme.store';
 import { syncEngine } from '../src/lib/sync-engine';
 import { useTheme } from '../src/theme/useTheme';
+import {
+  configureNotificationHandler,
+  ensureNotificationPermissions,
+  syncDeviceReminders,
+} from '../src/utils/local-notifications';
+
+configureNotificationHandler();
 
 export default function RootLayout() {
   const { colors, isDark } = useTheme();
+  const router = useRouter();
 
   useEffect(() => {
-    void useThemeStore.getState().initializeTheme();
-    void useAuthStore.getState().initializeAuth();
+    void Promise.all([
+      useThemeStore.getState().initializeTheme(),
+      useAuthStore.getState().initializeAuth(),
+    ]).then(() =>
+      ensureNotificationPermissions().then(() => syncDeviceReminders()),
+    );
 
-    const subscription = AppState.addEventListener('change', (nextState) => {
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void syncEngine.syncNow();
+        void syncDeviceReminders();
       }
     });
 
+    const responseSub =
+      Platform.OS !== 'web'
+        ? Notifications.addNotificationResponseReceivedListener((response) => {
+            const route = response.notification.request.content.data?.route;
+            if (typeof route === 'string' && route.startsWith('/')) {
+              router.push(route as never);
+            }
+          })
+        : null;
+
     return () => {
-      subscription.remove();
+      appStateSub.remove();
+      responseSub?.remove();
     };
-  }, []);
+  }, [router]);
 
   return (
     <SafeAreaProvider style={{ backgroundColor: colors.background }}>

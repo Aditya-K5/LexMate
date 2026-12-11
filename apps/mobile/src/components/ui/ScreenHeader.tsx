@@ -37,7 +37,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
 
   return (
     <View style={styles.container}>
-      <View style={styles.leftRow}>
+      <View style={centeredTitle ? styles.leftSlotCentered : styles.leftRow}>
         {showBack && (
           <TouchableOpacity
             onPress={handleBack}
@@ -48,12 +48,18 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
           </TouchableOpacity>
         )}
         {!centeredTitle && (
-          <View>
+          <View style={styles.titleBlock}>
             <View style={styles.titleRow}>
-              <Text style={styles.largeTitle}>{title}</Text>
+              <Text style={styles.largeTitle} numberOfLines={1}>
+                {title}
+              </Text>
               {badge}
             </View>
-            {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+            {subtitle && (
+              <Text style={styles.subtitle} numberOfLines={1}>
+                {subtitle}
+              </Text>
+            )}
           </View>
         )}
       </View>
@@ -61,14 +67,22 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
       {centeredTitle && (
         <View style={styles.centeredContainer}>
           <View style={styles.titleRow}>
-            <Text style={styles.centerTitle}>{title}</Text>
+            <Text style={styles.centerTitle} numberOfLines={1}>
+              {title}
+            </Text>
             {badge}
           </View>
-          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+          {subtitle && (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          )}
         </View>
       )}
 
-      <View style={styles.rightContainer}>{rightAction}</View>
+      <View style={centeredTitle ? styles.rightSlotCentered : styles.rightContainer}>
+        {rightAction}
+      </View>
     </View>
   );
 };
@@ -80,36 +94,50 @@ const createStyles = (COLORS: ThemeColors) => ({
     justifyContent: 'space-between' as const,
     paddingVertical: SPACING.md,
     minHeight: 48,
+    gap: SPACING.xs,
   },
   leftRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     flex: 1,
+    minWidth: 0,
+  },
+  leftSlotCentered: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    minWidth: 32,
+  },
+  titleBlock: {
+    flex: 1,
+    minWidth: 0,
   },
   backButton: {
-    marginRight: SPACING.md,
+    marginRight: SPACING.sm,
   },
   titleRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: SPACING.xs,
+    maxWidth: '100%' as const,
   },
   largeTitle: {
     fontSize: 24,
     fontWeight: '800' as const,
     color: COLORS.textPrimary,
+    flexShrink: 1,
   },
   centerTitle: {
     fontSize: 17,
     fontWeight: '700' as const,
     color: COLORS.textPrimary,
+    flexShrink: 1,
   },
   centeredContainer: {
-    position: 'absolute' as const,
-    left: 48,
-    right: 48,
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    paddingHorizontal: SPACING.xs,
   },
   subtitle: {
     fontSize: 12,
@@ -119,5 +147,11 @@ const createStyles = (COLORS: ThemeColors) => ({
   rightContainer: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+  },
+  rightSlotCentered: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'flex-end' as const,
+    minWidth: 32,
   },
 });

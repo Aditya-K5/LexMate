@@ -57,7 +57,10 @@ export default function DashboardScreen() {
           .calendar({ fromDate: todayStart.toISOString(), toDate: inSevenDays.toISOString() })
           .catch(() => null),
         tasksService.list({ limit: 50 }).catch(() => null),
-        notificationsService.unreadCount().catch(() => null),
+        notificationsService
+          .sync()
+          .catch(() => null)
+          .then(() => notificationsService.unreadCount().catch(() => null)),
       ]);
 
       const hearings = calendarRes?.hearings ?? [];
@@ -127,7 +130,7 @@ export default function DashboardScreen() {
     : upcomingTasks;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.scrollContent}
@@ -173,7 +176,7 @@ export default function DashboardScreen() {
           onClear={() => setSearchQuery('')}
         />
 
-        {/* 4 Stat Cards Row */}
+        {/* 3 Stat Cards Row */}
         <View style={styles.statsRow}>
           <StatCard
             value={stats.hearings}
@@ -206,10 +209,14 @@ export default function DashboardScreen() {
         {visibleHearings.length === 0 ? (
           <TouchableOpacity
             style={styles.emptyCard}
-            onPress={() => router.push('/calendar/new')}
+            onPress={() => (query ? setSearchQuery('') : router.push('/calendar/new'))}
             activeOpacity={0.7}
           >
-            <Text style={styles.emptyText}>No hearings scheduled today. Tap to schedule one.</Text>
+            <Text style={styles.emptyText}>
+              {query
+                ? `No hearings matching "${searchQuery.trim()}". Tap to clear search.`
+                : 'No hearings scheduled today. Tap to schedule one.'}
+            </Text>
           </TouchableOpacity>
         ) : (
           visibleHearings.map((hearing) => (
@@ -238,10 +245,14 @@ export default function DashboardScreen() {
         {visibleTasks.length === 0 ? (
           <TouchableOpacity
             style={styles.emptyCard}
-            onPress={() => router.push('/tasks/new')}
+            onPress={() => (query ? setSearchQuery('') : router.push('/tasks/new'))}
             activeOpacity={0.7}
           >
-            <Text style={styles.emptyText}>No upcoming task deadlines. Tap to add a task.</Text>
+            <Text style={styles.emptyText}>
+              {query
+                ? `No tasks matching "${searchQuery.trim()}". Tap to clear search.`
+                : 'No upcoming task deadlines. Tap to add a task.'}
+            </Text>
           </TouchableOpacity>
         ) : (
           visibleTasks.map((task) => (

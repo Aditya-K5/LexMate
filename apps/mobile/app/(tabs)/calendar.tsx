@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -67,6 +67,7 @@ export default function CalendarScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const weekDays = useMemo(() => buildWeekDays(selectedDate), [selectedDate]);
   const weekStart = weekDays[0]?.dateString ?? selectedDate;
@@ -74,7 +75,7 @@ export default function CalendarScreen() {
 
   const loadCalendar = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (mode === 'initial') setIsLoading(true);
+      if (mode === 'initial' && !hasLoadedRef.current) setIsLoading(true);
       setError(null);
 
       try {
@@ -84,6 +85,7 @@ export default function CalendarScreen() {
         });
         setHearings(feed.hearings ?? []);
         setTasks(feed.tasks ?? []);
+        hasLoadedRef.current = true;
       } catch (err) {
         setHearings([]);
         setTasks([]);
@@ -238,7 +240,7 @@ export default function CalendarScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.container}>
         <View style={styles.header}>
           <Text style={styles.title}>Calendar</Text>
@@ -281,7 +283,9 @@ export default function CalendarScreen() {
         />
 
         <View style={styles.dateHeader}>
-          <Text style={styles.dateHeaderText}>{selectedHeading}</Text>
+          <Text style={styles.dateHeaderText} numberOfLines={1}>
+            {selectedHeading}
+          </Text>
           {selectedDate !== todayIso && (
             <TouchableOpacity onPress={() => setSelectedDate(todayIso)}>
               <Text style={styles.todayLink}>Today</Text>
@@ -361,7 +365,13 @@ const createStyles = (COLORS: ThemeColors) => ({
     marginTop: SPACING.xs,
     marginBottom: SPACING.sm,
   },
-  dateHeaderText: { fontSize: 15, fontWeight: '700' as const, color: COLORS.textPrimary },
+  dateHeaderText: {
+    flex: 1,
+    marginRight: SPACING.sm,
+    fontSize: 15,
+    fontWeight: '700' as const,
+    color: COLORS.textPrimary,
+  },
   todayLink: { fontSize: 13, fontWeight: '700' as const, color: COLORS.blue },
   timelineContent: { paddingBottom: SPACING.xxl, flexGrow: 1 },
   stateContainer: {

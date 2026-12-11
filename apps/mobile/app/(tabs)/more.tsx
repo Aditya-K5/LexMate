@@ -2,10 +2,9 @@ import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { AvatarCircle } from '../../src/components/ui/AvatarCircle';
-import { StatusBadge } from '../../src/components/ui/StatusBadge';
 import { useAuthStore } from '../../src/stores/auth.store';
 
 interface MenuItemProps {
@@ -63,7 +62,7 @@ export default function MoreScreen() {
       .toUpperCase() || 'AS';
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.scrollContent}
@@ -96,13 +95,6 @@ export default function MoreScreen() {
             title="Documents"
             subtitle="Case files, court orders & offline file vault"
             onPress={() => router.push('/documents')}
-          />
-          <MenuItem
-            icon={<MaterialCommunityIcons name="chip" size={20} color={colors.blue} />}
-            title="AI Assistant"
-            subtitle="Instant document analysis & queries"
-            badge={<StatusBadge label="PRO" variant="PRO" />}
-            onPress={() => router.push('/ai')}
           />
           <MenuItem
             icon={<Ionicons name="checkbox-outline" size={20} color={colors.green} />}
