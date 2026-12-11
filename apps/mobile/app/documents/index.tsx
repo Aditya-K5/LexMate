@@ -30,6 +30,7 @@ import {
   getDocumentTypeBadge,
 } from '../../src/services/documents.service';
 import { formatCaseDate } from '../../src/services/cases.service';
+import { printReport } from '../../src/utils/print';
 
 export default function DocumentsScreen() {
   const router = useRouter();
@@ -228,6 +229,33 @@ export default function DocumentsScreen() {
           showBack
           rightAction={
             <View style={styles.headerActions}>
+              <TouchableOpacity
+                onPress={() =>
+                  void printReport({
+                    title: 'Documents Index',
+                    subtitle: `Category: ${selectedCategory}${debouncedSearch ? ` · Search: "${debouncedSearch}"` : ''}`,
+                    sections: [
+                      {
+                        heading: `Documents (${docs.length})`,
+                        table: {
+                          headers: ['File Name', 'Category', 'Type', 'Size', 'Uploaded'],
+                          rows: docs.map((d) => [
+                            d.fileName,
+                            d.category || 'GENERAL',
+                            getDocumentTypeBadge(d.mimeType, d.fileName),
+                            formatFileSize(d.fileSize),
+                            formatCaseDate(d.createdAt) ?? '-',
+                          ]),
+                        },
+                      },
+                    ],
+                  })
+                }
+                accessibilityLabel="Print Documents Index"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="print-outline" size={21} color={colors.textPrimary} />
+              </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => setSearchOpen(!searchOpen)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}

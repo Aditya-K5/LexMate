@@ -24,6 +24,7 @@ import {
   HEARING_STATUS_LABELS,
   hearingStatusVariant,
 } from '../../src/services/hearings.service';
+import { printReport } from '../../src/utils/print';
 
 export default function HearingDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -136,9 +137,60 @@ export default function HearingDetailsScreen() {
           centeredTitle
           showBack
           rightAction={
-            <TouchableOpacity onPress={() => router.push(`/calendar/edit?id=${hearing.id}`)}>
-              <Ionicons name="create-outline" size={22} color={colors.textPrimary} />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <TouchableOpacity
+                onPress={() =>
+                  void printReport({
+                    title: hearing.title,
+                    subtitle: `${formatHearingDate(hearing.date)} · ${formatHearingTime(hearing.date)}`,
+                    badge: HEARING_STATUS_LABELS[hearing.status],
+                    sections: [
+                      {
+                        heading: 'Court & Bench',
+                        rows: [
+                          { label: 'Court', value: hearing.court },
+                          { label: 'Courtroom', value: hearing.courtroom },
+                          { label: 'Judge', value: hearing.judge },
+                        ],
+                      },
+                      {
+                        heading: 'Linked Case',
+                        rows: [
+                          { label: 'Case Title', value: hearing.case.title },
+                          { label: 'Case Number', value: hearing.case.caseNumber },
+                          { label: 'Case Type', value: hearing.case.caseType },
+                          { label: 'Client', value: hearing.case.client?.name },
+                        ],
+                      },
+                      ...(hearing.purpose || hearing.outcome || hearing.nextHearingDate
+                        ? [
+                            {
+                              heading: 'Notes & Outcome',
+                              rows: [
+                                { label: 'Purpose', value: hearing.purpose },
+                                { label: 'Outcome', value: hearing.outcome },
+                                {
+                                  label: 'Next Hearing Date',
+                                  value: hearing.nextHearingDate
+                                    ? formatHearingDate(hearing.nextHearingDate)
+                                    : undefined,
+                                },
+                              ],
+                            },
+                          ]
+                        : []),
+                    ],
+                  })
+                }
+                accessibilityLabel="Print Hearing"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="print-outline" size={21} color={colors.textPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push(`/calendar/edit?id=${hearing.id}`)}>
+                <Ionicons name="create-outline" size={22} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
           }
         />
 
@@ -218,9 +270,22 @@ export default function HearingDetailsScreen() {
               style={styles.gridBtn}
             />
             <AppButton
-              title="Adjourn"
+              title="Next Hearing"
               variant="outline"
-              onPress={() => void updateStatus('ADJOURNED')}
+              onPress={() =>
+                router.push({
+                  pathname: '/calendar/new',
+                  params: {
+                    caseId: hearing.caseId,
+                    court: hearing.court,
+                    ...(hearing.courtroom ? { courtroom: hearing.courtroom } : {}),
+                    ...(hearing.judge ? { judge: hearing.judge } : {}),
+                    ...(hearing.nextHearingDate
+                      ? { date: hearing.nextHearingDate.slice(0, 10) }
+                      : {}),
+                  },
+                })
+              }
               style={styles.gridBtn}
             />
           </View>

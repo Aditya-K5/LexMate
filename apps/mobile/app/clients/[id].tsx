@@ -33,6 +33,7 @@ import {
 } from '../../src/services/cases.service';
 import { getDocumentTypeBadge } from '../../src/services/documents.service';
 import { paymentStatusVariant } from '../../src/services/payments.service';
+import { printReport } from '../../src/utils/print';
 
 export default function ClientProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -176,12 +177,71 @@ export default function ClientProfileScreen() {
           centeredTitle
           showBack
           rightAction={
-            <TouchableOpacity
-              onPress={handleMoreOptions}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <TouchableOpacity
+                onPress={() =>
+                  void printReport({
+                    title: client.name,
+                    subtitle: client.companyName || client.email || client.phone || 'Client Profile',
+                    sections: [
+                      {
+                        heading: 'Contact & Details',
+                        rows: [
+                          { label: 'Phone', value: client.phone },
+                          { label: 'Email', value: client.email },
+                          { label: 'Company', value: client.companyName },
+                          { label: 'Address', value: client.address },
+                        ],
+                        paragraphs: client.notes ? [client.notes] : undefined,
+                      },
+                      ...(client.cases && client.cases.length > 0
+                        ? [
+                            {
+                              heading: 'Linked Cases',
+                              table: {
+                                headers: ['Case No', 'Title', 'Court', 'Status', 'Next Hearing'],
+                                rows: client.cases.map((c) => [
+                                  c.caseNumber,
+                                  c.title,
+                                  c.court,
+                                  caseStatusLabel(c.status),
+                                  formatCaseDate(c.nextHearingDate) ?? '-',
+                                ]),
+                              },
+                            },
+                          ]
+                        : []),
+                      ...(client.payments && client.payments.length > 0
+                        ? [
+                            {
+                              heading: 'Payments',
+                              table: {
+                                headers: ['Invoice / Case', 'Amount', 'Status', 'Due Date'],
+                                rows: client.payments.map((p) => [
+                                  p.invoiceNumber || p.case?.title || 'Fee',
+                                  formatCaseCurrency(p.amount),
+                                  p.status,
+                                  formatCaseDate(p.dueDate) ?? '-',
+                                ]),
+                              },
+                            },
+                          ]
+                        : []),
+                    ],
+                  })
+                }
+                accessibilityLabel="Print Client Profile"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="print-outline" size={21} color={colors.textPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleMoreOptions}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
           }
         />
 

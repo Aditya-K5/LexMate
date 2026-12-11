@@ -33,6 +33,7 @@ import {
   caseStatusVariant,
 } from '../../src/services/cases.service';
 import { getLocalTodayDisplay, parseDisplayDateToIso } from '../../src/utils/date';
+import { printReport } from '../../src/utils/print';
 
 type TimelineEntry = {
   id: string;
@@ -326,9 +327,92 @@ export default function CaseDetailsScreen() {
           centeredTitle
           showBack
           rightAction={
-            <TouchableOpacity onPress={handleMoreOptions} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <TouchableOpacity
+                onPress={() =>
+                  void printReport({
+                    title: caseData.title,
+                    subtitle: `Case No: ${caseData.caseNumber} · ${caseData.court}`,
+                    badge: caseStatusLabel(caseData.status),
+                    sections: [
+                      {
+                        heading: 'Case Summary',
+                        rows: [
+                          { label: 'Case Number', value: caseData.caseNumber },
+                          { label: 'Case Type', value: caseData.caseType },
+                          { label: 'Court', value: caseData.court },
+                          { label: 'Judge', value: caseData.judge },
+                          { label: 'Client', value: caseData.client?.name },
+                          { label: 'Next Hearing', value: formatCaseDate(caseData.nextHearingDate) },
+                          { label: 'Assigned Lawyer', value: caseData.assignedLawyer?.name },
+                        ],
+                        paragraphs: caseData.summary ? [caseData.summary] : undefined,
+                      },
+                      ...(caseData.financials
+                        ? [
+                            {
+                              heading: 'Financial Summary',
+                              rows: [
+                                {
+                                  label: 'Total Fee',
+                                  value: formatCaseCurrency(caseData.financials.totalFee),
+                                },
+                                {
+                                  label: 'Paid Amount',
+                                  value: formatCaseCurrency(caseData.financials.paid),
+                                },
+                                {
+                                  label: 'Pending Balance',
+                                  value: formatCaseCurrency(caseData.financials.pending),
+                                },
+                              ],
+                            },
+                          ]
+                        : []),
+                      ...(caseData.hearings && caseData.hearings.length > 0
+                        ? [
+                            {
+                              heading: 'Hearings',
+                              table: {
+                                headers: ['Date', 'Title', 'Status', 'Outcome'],
+                                rows: caseData.hearings.map((h) => [
+                                  formatCaseDate(h.date) ?? '-',
+                                  h.title,
+                                  h.status,
+                                  h.outcome || '-',
+                                ]),
+                              },
+                            },
+                          ]
+                        : []),
+                      ...(caseData.tasks && caseData.tasks.length > 0
+                        ? [
+                            {
+                              heading: 'Tasks',
+                              table: {
+                                headers: ['Task', 'Due Date', 'Priority', 'Status'],
+                                rows: caseData.tasks.map((t) => [
+                                  t.title,
+                                  formatCaseDate(t.dueDate) ?? '-',
+                                  t.priority,
+                                  TASK_STATUS_LABELS[t.status],
+                                ]),
+                              },
+                            },
+                          ]
+                        : []),
+                    ],
+                  })
+                }
+                accessibilityLabel="Print Case"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="print-outline" size={21} color={colors.textPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleMoreOptions} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
           }
         />
 

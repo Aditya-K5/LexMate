@@ -26,6 +26,7 @@ import {
   tasksService,
 } from '../../src/services/tasks.service';
 import { formatCaseDate } from '../../src/services/cases.service';
+import { printReport } from '../../src/utils/print';
 
 export default function TasksScreen() {
   const router = useRouter();
@@ -176,12 +177,41 @@ export default function TasksScreen() {
           centeredTitle
           showBack
           rightAction={
-            <TouchableOpacity
-              onPress={() => router.push('/tasks/new')}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="add" size={24} color={colors.textPrimary} />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <TouchableOpacity
+                onPress={() =>
+                  void printReport({
+                    title: 'Tasks & Deadlines',
+                    subtitle: `Filter: ${selectedFilter}${debouncedSearch ? ` · Search: "${debouncedSearch}"` : ''}`,
+                    sections: [
+                      {
+                        heading: `Tasks (${tasks.length})`,
+                        table: {
+                          headers: ['Task', 'Case', 'Priority', 'Status', 'Due Date'],
+                          rows: tasks.map((t) => [
+                            t.title,
+                            t.case?.title || '-',
+                            t.priority,
+                            t.status,
+                            formatCaseDate(t.dueDate) ?? '-',
+                          ]),
+                        },
+                      },
+                    ],
+                  })
+                }
+                accessibilityLabel="Print Tasks"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="print-outline" size={21} color={colors.textPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => router.push('/tasks/new')}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="add" size={24} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
           }
         />
 

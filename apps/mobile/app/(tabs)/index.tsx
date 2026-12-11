@@ -23,15 +23,8 @@ import {
   hearingStatusVariant,
 } from '../../src/services/hearings.service';
 import { TaskItem, tasksService } from '../../src/services/tasks.service';
-import { paymentsService } from '../../src/services/payments.service';
 import { notificationsService } from '../../src/services/notifications.service';
 import { formatCaseDate } from '../../src/services/cases.service';
-
-const formatCompactAmount = (amount: number): string => {
-  if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
-  if (amount >= 1000) return `₹${Math.round(amount / 1000)}k`;
-  return `₹${Math.round(amount)}`;
-};
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -45,7 +38,6 @@ export default function DashboardScreen() {
     hearings: 0,
     deadlines: 0,
     tasks: 0,
-    pendingAmount: '₹0',
   });
   const [unreadCount, setUnreadCount] = useState(0);
   const [todayHearings, setTodayHearings] = useState<HearingItem[]>([]);
@@ -60,12 +52,11 @@ export default function DashboardScreen() {
     const inSevenDays = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
 
     try {
-      const [calendarRes, tasksRes, paymentsRes, unreadRes] = await Promise.all([
+      const [calendarRes, tasksRes, unreadRes] = await Promise.all([
         hearingsService
           .calendar({ fromDate: todayStart.toISOString(), toDate: inSevenDays.toISOString() })
           .catch(() => null),
         tasksService.list({ limit: 50 }).catch(() => null),
-        paymentsService.list({ limit: 5 }).catch(() => null),
         notificationsService.unreadCount().catch(() => null),
       ]);
 
@@ -85,7 +76,6 @@ export default function DashboardScreen() {
         hearings: hearings.length,
         deadlines: dueTasks.length,
         tasks: openTasks.length,
-        pendingAmount: formatCompactAmount(paymentsRes?.summary?.totalPending ?? 0),
       });
 
       if (unreadRes) {
@@ -202,12 +192,6 @@ export default function DashboardScreen() {
             label="Tasks"
             color={colors.green}
             onPress={() => router.push('/tasks')}
-          />
-          <StatCard
-            value={stats.pendingAmount}
-            label="Pending"
-            color={colors.amber}
-            onPress={() => router.push('/payments')}
           />
         </View>
 

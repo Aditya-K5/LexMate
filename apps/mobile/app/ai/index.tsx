@@ -17,6 +17,7 @@ import { ScreenHeader } from '../../src/components/ui/ScreenHeader';
 import { StatusBadge } from '../../src/components/ui/StatusBadge';
 import { localDb } from '../../src/lib/local-storage';
 import { formatCaseCurrency, formatCaseDate } from '../../src/services/cases.service';
+import { printReport } from '../../src/utils/print';
 
 const SUGGESTIONS = [
   'Summarize my active cases',
@@ -175,9 +176,38 @@ export default function AiScreen() {
           showBack
           badge={<StatusBadge label="PRO" variant="PRO" />}
           rightAction={
-            <TouchableOpacity onPress={handleHelp} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="help-circle-outline" size={24} color={colors.textPrimary} />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              {messages.length > 0 && (
+                <TouchableOpacity
+                  onPress={() =>
+                    void printReport({
+                      title: 'KanoonDeck AI Assistant Transcript',
+                      subtitle: `${messages.length} message${messages.length === 1 ? '' : 's'}`,
+                      sections: [
+                        {
+                          heading: 'Conversation',
+                          table: {
+                            headers: ['Sender', 'Time', 'Message'],
+                            rows: messages.map((m) => [
+                              m.sender === 'user' ? 'Advocate' : 'KanoonDeck AI',
+                              m.timestamp,
+                              m.text,
+                            ]),
+                          },
+                        },
+                      ],
+                    })
+                  }
+                  accessibilityLabel="Print AI Transcript"
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons name="print-outline" size={21} color={colors.textPrimary} />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={handleHelp} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Ionicons name="help-circle-outline" size={24} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
           }
         />
 

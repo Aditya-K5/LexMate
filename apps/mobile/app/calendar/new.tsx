@@ -12,7 +12,13 @@ import { getLocalTodayIso } from '../../src/utils/date';
 export default function NewHearingScreen() {
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
-  const { date, caseId } = useLocalSearchParams<{ date?: string; caseId?: string }>();
+  const { date, caseId, court, courtroom, judge } = useLocalSearchParams<{
+    date?: string;
+    caseId?: string;
+    court?: string;
+    courtroom?: string;
+    judge?: string;
+  }>();
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [isLoadingCases, setIsLoadingCases] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -74,6 +80,9 @@ export default function NewHearingScreen() {
             initialValues={{
               date: date || getLocalTodayIso(),
               caseId: caseId || '',
+              court: court || '',
+              courtroom: courtroom || '',
+              judge: judge || '',
             }}
             cases={cases}
             isLoadingCases={isLoadingCases}
