@@ -8,10 +8,12 @@ import { PaymentForm, PaymentFormValues } from '../../src/components/forms/Payme
 import { ClientListItem, clientsService } from '../../src/services/clients.service';
 import { CaseListItem, casesService } from '../../src/services/cases.service';
 import { paymentsService } from '../../src/services/payments.service';
+import { usePrefsStore } from '../../src/stores/prefs.store';
 
 export default function NewPaymentScreen() {
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
+  const defaultCurrency = usePrefsStore((s) => s.currency);
   const { clientId, caseId } = useLocalSearchParams<{ clientId?: string; caseId?: string }>();
   const [clients, setClients] = useState<ClientListItem[]>([]);
   const [cases, setCases] = useState<CaseListItem[]>([]);
@@ -46,7 +48,7 @@ export default function NewPaymentScreen() {
           invoiceNumber: values.invoiceNumber.trim() || undefined,
           amount: Number(values.amount),
           paidAmount: Number(values.paidAmount || '0'),
-          currency: values.currency.trim() || 'INR',
+          currency: values.currency.trim() || defaultCurrency || 'INR',
           dueDate: values.dueDate.trim() || undefined,
         });
         router.back();
@@ -55,7 +57,7 @@ export default function NewPaymentScreen() {
         setSubmitting(false);
       }
     },
-    [router],
+    [defaultCurrency, router],
   );
 
   return (
@@ -69,7 +71,11 @@ export default function NewPaymentScreen() {
         >
           <PaymentForm
             mode="create"
-            initialValues={{ clientId: clientId ?? '', caseId: caseId ?? '' }}
+            initialValues={{
+              clientId: clientId ?? '',
+              caseId: caseId ?? '',
+              currency: defaultCurrency,
+            }}
             clients={clients}
             cases={cases}
             submitting={submitting}

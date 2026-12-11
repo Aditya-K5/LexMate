@@ -15,6 +15,7 @@ import { SearchBar } from '../../src/components/ui/SearchBar';
 import { StatCard } from '../../src/components/ui/StatCard';
 import { ScheduleCard } from '../../src/components/ui/ScheduleCard';
 import { useAuthStore } from '../../src/stores/auth.store';
+import { translate, usePrefsStore } from '../../src/stores/prefs.store';
 import {
   formatHearingTime,
   HearingItem,
@@ -31,6 +32,7 @@ export default function DashboardScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { user } = useAuthStore();
+  const language = usePrefsStore((s) => s.language);
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -170,7 +172,7 @@ export default function DashboardScreen() {
 
         {/* Search Bar */}
         <SearchBar
-          placeholder="Search schedule, deadlines..."
+          placeholder={translate(language, 'searchSchedule')}
           value={searchQuery}
           onChangeText={setSearchQuery}
           onClear={() => setSearchQuery('')}
@@ -180,19 +182,19 @@ export default function DashboardScreen() {
         <View style={styles.statsRow}>
           <StatCard
             value={stats.hearings}
-            label="Hearings"
+            label={translate(language, 'hearings')}
             color={colors.blue}
             onPress={() => router.push('/(tabs)/calendar')}
           />
           <StatCard
             value={stats.deadlines}
-            label="Deadlines"
+            label={translate(language, 'deadlines')}
             color={colors.red}
             onPress={() => router.push('/tasks')}
           />
           <StatCard
             value={stats.tasks}
-            label="Tasks"
+            label={translate(language, 'tasks')}
             color={colors.green}
             onPress={() => router.push('/tasks')}
           />
@@ -200,9 +202,9 @@ export default function DashboardScreen() {
 
         {/* Today's Schedule Section */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Today's Schedule</Text>
+          <Text style={styles.sectionTitle}>{translate(language, 'todaysSchedule')}</Text>
           <TouchableOpacity onPress={() => router.push('/(tabs)/calendar')}>
-            <Text style={styles.viewAllText}>View All</Text>
+            <Text style={styles.viewAllText}>{translate(language, 'viewAll')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -236,9 +238,9 @@ export default function DashboardScreen() {
 
         {/* Upcoming Deadlines Section */}
         <View style={[styles.sectionHeaderRow, { marginTop: SPACING.lg }]}>
-          <Text style={styles.sectionTitle}>Upcoming Deadlines</Text>
+          <Text style={styles.sectionTitle}>{translate(language, 'upcomingDeadlines')}</Text>
           <TouchableOpacity onPress={() => router.push('/tasks')}>
-            <Text style={styles.viewAllText}>View All</Text>
+            <Text style={styles.viewAllText}>{translate(language, 'viewAll')}</Text>
           </TouchableOpacity>
         </View>
 

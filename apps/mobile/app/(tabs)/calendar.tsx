@@ -29,6 +29,7 @@ import {
 } from '../../src/services/hearings.service';
 import type { TaskItem } from '../../src/services/tasks.service';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../src/utils/date';
+import { translate, usePrefsStore } from '../../src/stores/prefs.store';
 
 const buildWeekDays = (anchorIso: string): DayItem[] => {
   const anchor = new Date(`${anchorIso}T00:00:00Z`);
@@ -58,6 +59,7 @@ export default function CalendarScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const language = usePrefsStore((s) => s.language);
   const todayIso = getLocalTodayIso();
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [hearings, setHearings] = useState<HearingItem[]>([]);
@@ -243,7 +245,7 @@ export default function CalendarScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Calendar</Text>
+          <Text style={styles.title}>{translate(language, 'calendar')}</Text>
           <View style={styles.headerActions}>
             <TouchableOpacity
               style={styles.iconBtn}

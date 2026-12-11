@@ -33,10 +33,12 @@ import {
   caseStatusVariant,
 } from '../../src/services/cases.service';
 import { getLocalTodayDisplay, parseDisplayDateToIso } from '../../src/utils/date';
+import { tasksService } from '../../src/services/tasks.service';
 import { printReport } from '../../src/utils/print';
 
 type TimelineEntry = {
   id: string;
+  source: 'hearing' | 'event';
   date: string;
   title: string;
   subtitle: string;
@@ -251,9 +253,39 @@ export default function CaseDetailsScreen() {
     }
   };
 
+  const handleToggleCaseTask = async (task: CaseTask) => {
+    if (!caseData) return;
+    const nextStatus: CaseTask['status'] =
+      task.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
+    setCaseData((prev) =>
+      prev
+        ? {
+            ...prev,
+            tasks: prev.tasks.map((t) =>
+              t.id === task.id ? { ...t, status: nextStatus } : t,
+            ),
+          }
+        : prev,
+    );
+    try {
+      await tasksService.update(task.id, { status: nextStatus });
+    } catch (err) {
+      setCaseData((prev) =>
+        prev
+          ? {
+              ...prev,
+              tasks: prev.tasks.map((t) => (t.id === task.id ? task : t)),
+            }
+          : prev,
+      );
+      Alert.alert('Update Failed', err instanceof Error ? err.message : 'Unable to update task');
+    }
+  };
+
   const buildTimeline = (record: CaseDetail): TimelineEntry[] => {
     const fromHearings: TimelineEntry[] = record.hearings.map((hearing) => ({
       id: hearing.id,
+      source: 'hearing',
       date: hearing.date,
       title: hearing.title,
       subtitle: [formatCaseDate(hearing.date), hearing.court, hearing.judge]
@@ -265,6 +297,7 @@ export default function CaseDetailsScreen() {
 
     const fromEvents: TimelineEntry[] = record.timelineEvents.map((event) => ({
       id: event.id,
+      source: 'event',
       date: event.date,
       title: event.title,
       subtitle: [formatCaseDate(event.date), event.description]
@@ -580,6 +613,11 @@ export default function CaseDetailsScreen() {
                     subtitle={entry.subtitle}
                     badgeLabel={entry.badge}
                     accentColor={entry.accent}
+                    onPress={
+                      entry.source === 'hearing'
+                        ? () => router.push(`/calendar/${entry.id}`)
+                        : undefined
+                    }
                   />
                 ))
               )}
@@ -602,6 +640,7 @@ export default function CaseDetailsScreen() {
                     title={doc.fileName}
                     subtitle={`${doc.category ?? 'Case Document'} • ${formatCaseDate(doc.createdAt)}`}
                     type={doc.mimeType}
+                    onPress={() => router.push(`/documents?caseId=${caseData.id}`)}
                   />
                 ))
               )}
@@ -620,7 +659,7 @@ export default function CaseDetailsScreen() {
               ) : (
                 <View style={styles.card}>
                   {caseData.tasks.map((task, index) => (
-                    <View
+                    <TouchableOpacity
                       key={task.id}
                       style={[
                         styles.taskRow,
@@ -631,12 +670,20 @@ export default function CaseDetailsScreen() {
                           borderBottomColor: colors.border,
                         },
                       ]}
+                      activeOpacity={0.75}
+                      onPress={() => router.push(`/tasks/edit?id=${task.id}`)}
                     >
-                      <Ionicons
-                        name={task.status === 'COMPLETED' ? 'checkmark-circle' : 'checkbox-outline'}
-                        size={20}
-                        color={task.status === 'COMPLETED' ? colors.green : colors.primary}
-                      />
+                      <TouchableOpacity
+                        onPress={() => void handleToggleCaseTask(task)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        accessibilityLabel="Toggle task completion"
+                      >
+                        <Ionicons
+                          name={task.status === 'COMPLETED' ? 'checkmark-circle' : 'checkbox-outline'}
+                          size={20}
+                          color={task.status === 'COMPLETED' ? colors.green : colors.primary}
+                        />
+                      </TouchableOpacity>
                       <View style={styles.taskInfo}>
                         <Text style={styles.taskTitle}>{task.title}</Text>
                         <Text style={styles.taskMeta}>
@@ -654,7 +701,7 @@ export default function CaseDetailsScreen() {
                               : 'PENDING'
                         }
                       />
-                    </View>
+                    </TouchableOpacity>
                   ))}
                 </View>
               )}

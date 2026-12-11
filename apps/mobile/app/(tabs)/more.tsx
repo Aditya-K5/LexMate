@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../src/theme/useTheme';
 import { AvatarCircle } from '../../src/components/ui/AvatarCircle';
 import { useAuthStore } from '../../src/stores/auth.store';
+import { translate, usePrefsStore } from '../../src/stores/prefs.store';
 
 interface MenuItemProps {
   icon: React.ReactNode;
@@ -49,6 +50,7 @@ export default function MoreScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { user, isGuest } = useAuthStore();
+  const language = usePrefsStore((s) => s.language);
 
   const displayName = user?.name || (isGuest ? 'Offline Advocate' : 'Adv. Sharma');
   const initials =
@@ -69,7 +71,7 @@ export default function MoreScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>More</Text>
+          <Text style={styles.title}>{translate(language, 'more')}</Text>
         </View>
 
         {/* Profile Card */}

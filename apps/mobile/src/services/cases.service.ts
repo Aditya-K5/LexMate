@@ -12,6 +12,7 @@ import { apiClient, Paginated, paginateItems } from '../lib/api-client';
 import { useAuthStore } from '../stores/auth.store';
 import type { StatusVariant } from '../components/ui/StatusBadge';
 import { formatDateDDMMYYYY, normalizeHearingIso } from '../utils/date';
+import { getNumberLocale, usePrefsStore } from '../stores/prefs.store';
 
 export type CaseStatus = 'ACTIVE' | 'PENDING' | 'DISPOSED' | 'APPEALED' | 'ARCHIVED';
 
@@ -746,14 +747,17 @@ export const caseStatusVariant = (status: CaseStatus): StatusVariant | undefined
 
 export const formatCaseDate = (value?: string | null): string => formatDateDDMMYYYY(value);
 
-export const formatCaseCurrency = (amount: number, currency = 'INR'): string => {
+export const formatCaseCurrency = (amount: number, currency?: string): string => {
+  const prefs = usePrefsStore.getState();
+  const activeCurrency = currency || prefs.currency || 'INR';
+  const locale = getNumberLocale(prefs.language);
   try {
-    return new Intl.NumberFormat('en-IN', {
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
-      currency,
+      currency: activeCurrency,
       maximumFractionDigits: 0,
     }).format(amount);
   } catch {
-    return `${currency} ${amount.toFixed(0)}`;
+    return `${activeCurrency} ${amount.toFixed(0)}`;
   }
 };

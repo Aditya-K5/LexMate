@@ -16,6 +16,7 @@ import { SearchBar } from '../../src/components/ui/SearchBar';
 import { FilterPills } from '../../src/components/ui/FilterPills';
 import { CaseCard } from '../../src/components/ui/CaseCard';
 import { AppButton } from '../../src/components/ui/AppButton';
+import { translate, usePrefsStore } from '../../src/stores/prefs.store';
 import {
   CASE_FILTERS,
   CASE_FILTER_STATUS,
@@ -31,6 +32,7 @@ export default function MyCasesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const language = usePrefsStore((s) => s.language);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<CaseFilter>('All');
@@ -164,7 +166,7 @@ export default function MyCasesScreen() {
       <View style={styles.container}>
         {/* Top Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>My Cases</Text>
+          <Text style={styles.title}>{translate(language, 'myCases')}</Text>
           <TouchableOpacity
             style={styles.addButton}
             onPress={() => router.push('/cases/new')}

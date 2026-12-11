@@ -74,12 +74,17 @@ export const DocumentCard: React.FC<DocumentCardProps> = React.memo(({
           {subtitle}
         </Text>
       </View>
-      <TouchableOpacity
-        onPress={onOptionsPress}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      >
-        <Ionicons name="ellipsis-vertical" size={18} color={colors.textMuted} />
-      </TouchableOpacity>
+      {onOptionsPress ? (
+        <TouchableOpacity
+          onPress={onOptionsPress}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityLabel="Document options"
+        >
+          <Ionicons name="ellipsis-vertical" size={18} color={colors.textMuted} />
+        </TouchableOpacity>
+      ) : onPress ? (
+        <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+      ) : null}
     </TouchableOpacity>
   );
 });

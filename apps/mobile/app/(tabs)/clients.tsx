@@ -15,6 +15,7 @@ import { RADIUS, SPACING, ThemeColors, useTheme, useThemedStyles } from '../../s
 import { SearchBar } from '../../src/components/ui/SearchBar';
 import { AvatarCircle } from '../../src/components/ui/AvatarCircle';
 import { AppButton } from '../../src/components/ui/AppButton';
+import { translate, usePrefsStore } from '../../src/stores/prefs.store';
 import {
   clientInitials,
   ClientListItem,
@@ -25,6 +26,7 @@ export default function ClientsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const language = usePrefsStore((s) => s.language);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [clients, setClients] = useState<ClientListItem[]>([]);
@@ -162,7 +164,7 @@ export default function ClientsScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Clients</Text>
+          <Text style={styles.title}>{translate(language, 'clients')}</Text>
           <TouchableOpacity
             style={styles.addButton}
             onPress={() => router.push('/clients/new')}

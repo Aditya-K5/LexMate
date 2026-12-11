@@ -30,6 +30,7 @@ import {
   paymentStatusVariant,
 } from '../../src/services/payments.service';
 import { formatCaseCurrency, formatCaseDate } from '../../src/services/cases.service';
+import { usePrefsStore } from '../../src/stores/prefs.store';
 import { printReport } from '../../src/utils/print';
 import {
   clearPaymentPassword,
@@ -42,6 +43,7 @@ export default function PaymentsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const defaultCurrency = usePrefsStore((s) => s.currency);
   const [selectedFilter, setSelectedFilter] = useState<PaymentFilter>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -51,7 +53,7 @@ export default function PaymentsScreen() {
     totalCollected: 0,
     totalPending: 0,
     overdueCount: 0,
-    currency: 'INR',
+    currency: defaultCurrency,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);

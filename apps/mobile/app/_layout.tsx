@@ -6,6 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAuthStore } from '../src/stores/auth.store';
 import { useThemeStore } from '../src/stores/theme.store';
+import { usePrefsStore } from '../src/stores/prefs.store';
 import { syncEngine } from '../src/lib/sync-engine';
 import { useTheme } from '../src/theme/useTheme';
 import { AppDialogHost, installThemedAlert } from '../src/components/ui/AppDialog';
@@ -25,6 +26,7 @@ export default function RootLayout() {
   useEffect(() => {
     void Promise.all([
       useThemeStore.getState().initializeTheme(),
+      usePrefsStore.getState().initializePrefs(),
       useAuthStore.getState().initializeAuth(),
     ]).then(() =>
       ensureNotificationPermissions().then(() => syncDeviceReminders()),

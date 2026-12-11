@@ -22,7 +22,7 @@ import { StatusBadge } from '../src/components/ui/StatusBadge';
 import { ActionSheetModal, ActionSheetOption } from '../src/components/ui/ActionSheetModal';
 import { useAuthStore } from '../src/stores/auth.store';
 import { ThemePreference } from '../src/stores/theme.store';
-import { SecureStorage } from '../src/lib/secure-store';
+import { translate, usePrefsStore } from '../src/stores/prefs.store';
 import { localDb } from '../src/lib/local-storage';
 import { syncEngine, SyncStatus } from '../src/lib/sync-engine';
 import { formatFileSize } from '../src/services/documents.service';
@@ -30,22 +30,6 @@ import {
   ensureNotificationPermissions,
   syncDeviceReminders,
 } from '../src/utils/local-notifications';
-
-const PREFS_KEY = 'kanoondeck_user_settings';
-
-interface AppPreferences {
-  language: string;
-  currency: 'INR' | 'USD' | 'GBP';
-  autoSync: boolean;
-  hearingReminders: boolean;
-}
-
-const DEFAULT_PREFS: AppPreferences = {
-  language: 'English (India)',
-  currency: 'INR',
-  autoSync: true,
-  hearingReminders: true,
-};
 
 interface SettingRowProps {
   label: string;
@@ -96,7 +80,8 @@ export default function SettingsScreen() {
   const { colors, isDark, preference, setTheme } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { user, organization, isAuthenticated, isGuest, logout } = useAuthStore();
-  const [prefs, setPrefs] = useState<AppPreferences>(DEFAULT_PREFS);
+  const prefs = usePrefsStore();
+  const updatePrefs = usePrefsStore((s) => s.updatePrefs);
   const [pickerSheet, setPickerSheet] = useState<{
     title: string;
     subtitle: string;
@@ -116,28 +101,17 @@ export default function SettingsScreen() {
   });
 
   useEffect(() => {
-    void SecureStorage.getItem(PREFS_KEY).then((raw) => {
-      if (!raw) return;
-      try {
-        setPrefs({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<AppPreferences>) });
-      } catch {
-        // Ignore malformed preferences
-      }
-    });
+    if (!prefs.initialized) {
+      void prefs.initializePrefs();
+    }
     return syncEngine.subscribe(setSyncStatus);
-  }, []);
+  }, [prefs]);
 
   useFocusEffect(
     useCallback(() => {
       void syncEngine.refreshStatus();
     }, []),
   );
-
-  const updatePrefs = async (patch: Partial<AppPreferences>) => {
-    const next = { ...prefs, ...patch };
-    setPrefs(next);
-    await SecureStorage.setItem(PREFS_KEY, JSON.stringify(next));
-  };
 
   const handleSelectLanguage = () => {
     setPickerSheet({
@@ -370,7 +344,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        <ScreenHeader title="Settings" centeredTitle showBack />
+        <ScreenHeader title={translate(prefs.language, 'settings')} centeredTitle showBack />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
